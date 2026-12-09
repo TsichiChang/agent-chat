@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUILTIN_TEMPLATES } from "../src/lib/settings.ts";
-import { messageText } from "../src/lib/conversation.ts";
+import { messageText, type Turn } from "../src/lib/conversation.ts";
 import {
   askSelectedStart,
   chatStart,
   templateStart,
+  requiresEndpointConfirmation,
+  replacementAfterRegeneration,
+  type ReplacementOutcome,
 } from "../src/lib/workflow.ts";
 
 test("launch queries auto-submit only when meaningful", () => {
@@ -48,4 +51,100 @@ test("quick templates preserve source text and support manual input, language, a
   assert.equal(manual.question, undefined);
   assert.match(manual.instructions ?? "", /English/);
   assert.match(manual.notice ?? "", /No selected text/);
+});
+
+const savedTurn: Turn = {
+  id: "original",
+  question: "Summarize this",
+  context: "Synthetic selected text",
+  answer: "",
+  reasoning: "",
+  status: "error",
+  model: "fixture",
+};
+
+test("switching endpoints requires consent even when the first request failed or stopped", () => {
+  const from = "https://first.example/v1";
+  const to = "https://second.example/v1";
+  assert.equal(requiresEndpointConfirmation([], from, to), false);
+  for (const status of ["complete", "error", "stopped", "streaming"] as const) {
+    assert.equal(
+      requiresEndpointConfirmation([{ ...savedTurn, status }], from, to),
+      true,
+    );
+    assert.equal(
+      requiresEndpointConfirmation(
+        [{ ...savedTurn, status }],
+        from,
+        `${from}/chat/completions`,
+      ),
+      false,
+    );
+  }
+});
+
+test("retrying a replacement preserves explicit paste status and never grants new automatic paste permission", () => {
+  const previous: ReplacementOutcome = {
+    turnId: savedTurn.id,
+    status: "not-replaced",
+    reason: "Generation failed",
+  };
+  const regenerated: Turn = {
+    ...savedTurn,
+    id: "retry",
+    status: "complete",
+    answer: "New summary",
+  };
+  const next = replacementAfterRegeneration(
+    previous,
+    savedTurn.id,
+    regenerated,
+    regenerated.id,
+  );
+  assert.equal(next?.turnId, regenerated.id);
+  assert.equal(next?.status, "not-replaced");
+  assert.match(
+    next?.status === "not-replaced" ? next.reason : "",
+    /Use Paste Response/,
+  );
+  assert.deepEqual(
+    replacementAfterRegeneration(
+      previous,
+      savedTurn.id,
+      { ...regenerated, status: "error" },
+      savedTurn.id,
+    ),
+    previous,
+  );
+  const alreadyReplaced: ReplacementOutcome = {
+    turnId: savedTurn.id,
+    status: "replaced",
+  };
+  assert.equal(
+    replacementAfterRegeneration(
+      alreadyReplaced,
+      savedTurn.id,
+      regenerated,
+      regenerated.id,
+    )?.status,
+    "not-replaced",
+  );
+  assert.equal(
+    replacementAfterRegeneration(
+      previous,
+      "other-turn",
+      regenerated,
+      regenerated.id,
+    ),
+    previous,
+  );
+  assert.equal(
+    replacementAfterRegeneration(
+      undefined,
+      savedTurn.id,
+      regenerated,
+      regenerated.id,
+    ),
+    undefined,
+  );
 });

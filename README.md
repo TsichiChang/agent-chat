@@ -52,7 +52,7 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 3. 在聊天窗口按 `⌘⇧M` 或选择 **Switch Model**，选中任意已保存配置。
 4. 已保存配置可以编辑或删除；如果有 Prompt 模板引用它，需先修改模板的模型配置。
 
-每个配置独立绑定 endpoint 与凭据。编辑配置的 endpoint 时，旧 Key 不会被自动带到新地址；若默认 Preferences 的 endpoint 改变但 Key 未修改，则要求确认后才能发送。对话中切换到不同 endpoint 会提示此前的问答将被发送给新服务。远程 API 请使用可信 HTTPS 地址。
+每个配置独立绑定 endpoint 与凭据。编辑配置的 endpoint 时，旧 Key 不会被自动带到新地址；若默认 Preferences 的 endpoint 改变但 Key 未修改，则要求确认后才能发送。只要会话已有请求记录（包括首轮失败或停止），切换到不同 endpoint 都会提示保留的问题、选区及上下文可能被发送给新服务。远程 API 请使用可信 HTTPS 地址。
 
 ## 聊天与操作
 
@@ -104,7 +104,7 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 
 ### 自动替换
 
-选中文字 → **Replace Selected Text** → 选择模板 → 确认 **Generate and Replace**。生成完整且成功后，扩展会重新读取前台应用和选区，只有应用身份和文本仍与启动时一致才调用 Raycast 的粘贴 API。停止、失败、取消或检测到变化均不会自动替换。若无法确认原应用，可手动使用 Paste Response。Raycast API 无法提供原选区的原子锁定，因此在替换完成前请保持原应用和选区不变。
+选中文字 → **Replace Selected Text** → 选择模板 → 确认 **Generate and Replace**。生成完整且成功后，扩展会重新读取前台应用和选区，只有应用身份和文本仍与启动时一致才调用 Raycast 的粘贴 API。停止、失败、取消或检测到变化均不会自动替换。重试或重新生成不会再次获得自动替换权限，结果会提示未粘贴；请手动使用 Paste Response 或重新启动 Replace Selected Text。Raycast API 无法提供原选区的原子锁定，因此在替换完成前请保持原应用和选区不变。
 
 ## 用量及费用
 
