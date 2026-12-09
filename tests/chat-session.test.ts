@@ -45,7 +45,11 @@ test("sessions retain completed context, isolate credentials, and apply template
   });
   assert.ok(original);
   assert.equal(original.status, "complete");
-  assert.equal(original.estimatedCost, 0.00002);
+  assert.deepEqual(original.estimatedCost, {
+    min: 0.00002,
+    max: 0.00002,
+    source: "configured",
+  });
   assert.equal(original.endpointHost, "first.example");
   assert.deepEqual(calls[0].messages, [
     { role: "system", content: "Be brief.\n\nSummarize." },
@@ -83,9 +87,39 @@ test("sessions retain completed context, isolate credentials, and apply template
   assert.equal(snapshot.stats.requests, 3);
   assert.equal(snapshot.stats.total, 45);
   assert.equal(snapshot.stats.priced, 1);
-  assert.equal(snapshot.stats.estimatedCost, 0.00002);
+  assert.deepEqual(snapshot.stats.estimatedCost, {
+    min: 0.00002,
+    max: 0.00002,
+  });
   assert.equal(snapshot.turns.length, 2);
   unsubscribe();
+});
+
+test("original selection remains separate from the question and is sent intact on retry and follow-up", async () => {
+  const requests: Message[][] = [];
+  const session = new ChatSession(async function* (_profile, messages) {
+    requests.push(messages);
+    yield delta("Answer");
+  });
+  const question = "Explain this";
+  const context = "  selected text\n\nwith exact formatting\n";
+  const original = await session.send(question, { profile: first, context });
+  assert.ok(original);
+  assert.equal(original.question, question);
+  assert.equal(original.context, context);
+  const userMessage = {
+    role: "user",
+    content: `${question}\n\nSelected text:\n${context}`,
+  };
+  assert.deepEqual(requests[0].at(-1), userMessage);
+  await session.regenerateLast(original.id, first);
+  assert.deepEqual(requests[1].at(-1), userMessage);
+  await session.send("Why?", { profile: first });
+  assert.deepEqual(requests[2].slice(-3), [
+    userMessage,
+    { role: "assistant", content: "Answer" },
+    { role: "user", content: "Why?" },
+  ]);
 });
 
 test("failed regeneration retains the last valid answer while counting the attempt", async () => {
@@ -109,6 +143,10 @@ test("failed regeneration retains the last valid answer while counting the attem
   assert.match(after.turns[0].regenerationNotice ?? "", /Connection lost/);
   assert.equal(after.stats.requests, 2);
   assert.equal(after.stats.reported, 1);
+  assert.equal(after.lastRequest?.status, "error");
+  assert.equal(after.lastRequest?.usage, undefined);
+  assert.equal(after.lastRequest?.estimatedCost, undefined);
+  assert.deepEqual(after.turns[0].usage, usage.usage);
   const regenerated = await session.regenerateLast(firstAnswer.id, first);
   assert.equal(regenerated?.answer, "New answer");
   assert.equal(session.getSnapshot().turns[0].regenerationNotice, undefined);
@@ -152,6 +190,7 @@ test("cancellation preserves partial text and prevents overlapping requests or r
   assert.equal(session.reset(), true);
   assert.equal(session.getSnapshot().turns.length, 0);
   assert.equal(session.getSnapshot().stats.requests, 0);
+  assert.equal(session.getSnapshot().lastRequest, undefined);
 });
 
 test("reasoning-only replies and failed attempts are not passed to later requests", async () => {

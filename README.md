@@ -54,23 +54,29 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 
 ## 聊天与操作
 
-- 顶部输入消息，按 Enter 发送；也可以在 Raycast 搜索结果直接填写 Question 启动参数。
-- 右侧实时显示 SSE 回复、Markdown、代码块以及 `reasoning_content` / `reasoning` 推理文本。左侧可浏览当前会话的此前问答。
-- 回复后直接继续输入问题；会自动携带已完成的问答作为上下文。
-- **Write Message** / **Edit Multiline Message** 支持多行输入。
+- 为 **Chat with AI** 分配一个全局快捷键，随时唤起空白聊天窗口。顶部直接输入问题，按 Enter 发送；也可以使用 Raycast 的 Question 启动参数。
+- 所有问答按时间顺序呈现在单一阅读区域。提问使用带强调线的引用块，回答直接渲染 Markdown；轮次之间以额外留白而非横线分隔。等待答案时可看到简短的实时推理预览。
+- 回答完成后按 Enter 打开同一窗口内的追问输入页，再按 Enter 发送并返回对话流。由于 Raycast 原生 Detail 不支持内嵌输入框或程序化滚动，长对话可用 `⌘↓` 滚到最新消息，或直接查看最新回答。
+- 右侧原生信息栏集中显示最近请求的模型、输入/输出/总 token、预估费用、当前账户余额和会话累计统计，不再使用左侧轮次列表。各轮原文、完整推理、缓存命中和其他详细信息仍可通过 Actions 查看。
 
-| 操作                                     | 快捷键 / 说明                                                          |
-| ---------------------------------------- | ---------------------------------------------------------------------- |
-| Send Message                             | Enter                                                                  |
-| Stop Response                            | 生成期间 Enter，保留已显示的部分回复                                   |
-| Regenerate Response / Retry Last Message | `⌘R`，选中最后一轮，使用当前模型重新生成或重试；失败时保留原已完成答案 |
-| Switch Model                             | `⌘⇧M`                                                                  |
-| New Chat                                 | `⌘N`，清空活跃对话与本会话统计                                         |
-| View Full Response                       | 全宽 Markdown 详情                                                     |
-| Copy Response / Copy Conversation        | 复制回复或会话文本                                                     |
-| Paste Response                           | 将回复粘贴至原应用的当前输入位置；部分回复明确标记为 Partial Response  |
-| View Session Usage                       | 查看本会话所有请求尝试的用量、耗时、费用估算                           |
-| Actions                                  | `⌘K`                                                                   |
+| 操作 | 快捷键 / 说明 |
+| --- | --- |
+| Send Message | 输入页内 Enter |
+| Ask Follow-Up | 聊天回答完成后 Enter |
+| Write Multiline Message | `⌘⇧E`，多行输入后 `⌘↵` 发送 |
+| Stop Response | 生成期间 Enter，保留已显示的部分回复 |
+| Copy Response | `⌘⌥C` 复制最新回答；首次文本处理结果也可直接按 Enter 复制 |
+| Regenerate Response / Retry Last Message | `⌘R` 重试最新一轮；最新失败或停止的请求也可直接按 Enter 重试 |
+| Switch Model | `⌘⇧M` |
+| New Chat | `⌘N`，保留模型，清空对话、工作流指令、选区和统计 |
+| Scroll to latest / View Latest Response | `⌘↓` 滚动到底部；`⌘⇧L` 单独查看最新回答 |
+| Browse Messages | 按需搜索本次会话中的任意一轮，复制或查看详情 |
+| View Original Message / View Reasoning | 查看完整问题、选区与推理 |
+| View Request Details / View Session Usage | 查看单次请求或全会话统计 |
+| Refresh Account Balance | 手动刷新当前 DeepSeek 官方账户余额 |
+| Copy Conversation | 复制当前会话文本，包括状态说明 |
+| Paste Response | 将回复粘贴至原应用的当前输入位置；部分回复明确标记为 Partial Response |
+| Actions | `⌘K` |
 
 ## 快捷 AI 工作流
 
@@ -100,15 +106,18 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 
 ## 用量及费用
 
-每轮结束时显示模型、endpoint 主机、请求耗时、输入/输出/总 token 和可用的缓存命中 token。统计来自服务端 SSE `usage`，并非本地猜测；缺少 usage 时明确显示不可用。
+右侧显示最近一次请求的实际 token 用量（输入、输出和总数）、预估美元费用、当前账户余额以及会话累计 token 和费用。统计来自服务端 SSE `usage`，并非本地猜测；缺少 usage 时明确显示不可用，生成期间显示 Pending。**View Request Details** 补充 endpoint 主机、状态、耗时和缓存命中数。
 
-配置输入、输出单价后将根据已报告用量估算美元费用。若额外配置缓存输入单价且服务端报告缓存命中数，则按该价格估算；否则缓存 token 按普通输入价格计。**View Session Usage** 涵盖本会话内所有请求尝试，包括重试和重新生成，不会将缺失用量视为免费。实际账单可能包含动态价格、缓存折扣或其他规则，请以服务商为准。DeepSeek 的费率见 [官方定价](https://api-docs.deepseek.com/quick_start/pricing/)。
+- 配置输入、输出单价后，按已报告用量估算美元费用。若配置了缓存输入单价且提供商报告缓存命中数，则按该价格计算；否则按普通输入价格计算。
+- 对受支持的 DeepSeek 官方模型，在未配置任何自定义价格时，使用内置的[官方定价](https://api-docs.deepseek.com/quick_start/pricing/)快照（2026-12-09）估算峰谷费用范围。未知模型、部分自定义价格或不支持的代理不会猜测价格。所有费用都是估算，不是实际账单。
+- 会话累计统计包含已结束的请求尝试，包括停止、失败和重新生成；例如 `82 · 2/3` 表示三次尝试中仅两次报告用量，总计 82 tokens。费用覆盖数同理。**View Session Usage** 提供详细汇总。
+- DeepSeek 官方 endpoint 使用当前模型配置的 Key 查询[官方余额 API](https://api-docs.deepseek.com/api/get-user-balance/)。首次展示、请求结束、账户切换时自动刷新，也可使用 **Refresh Account Balance**。按原币种展示 CNY/USD，不做汇率换算，不将账户余额变化当作单次实际扣费。其他兼容服务显示 Not supported；取余额失败不会中断对话。
 
 ## 隐私与数据
 
-- 不持久化用户消息、模型回复、推理内容、选中文字、会话历史或会话用量。关闭命令或 New Chat 就结束当前会话。
+- 不持久化用户消息、模型回复、推理内容、选中文字、会话历史或会话用量。关闭命令或 New Chat 就结束当前会话。通过复制操作获取的回答、原文、推理及会话文本标记为 `concealed`，避免进入 Raycast Clipboard History。
 - 只有模型配置、Prompt 模板和默认凭据绑定信息保存在 Raycast 的[加密本地数据库](https://developers.raycast.com/api-reference/storage)中；默认 Key 使用 Raycast 的密码 Preferences。
-- 仅向当前模型配置的 API endpoint 发送请求，不跟随 HTTP 重定向。失败或中断的答案和模型推理内容不进入后续上下文。
+- 对话仅发送至当前配置的 API endpoint。仅对 DeepSeek 官方配置额外请求 `https://api.deepseek.com/user/balance`，不附带聊天内容，也不将代理凭据发送至 DeepSeek。两个接口均不跟随 HTTP 重定向。失败或中断的答案和模型推理内容不进入后续上下文。
 - 暂不自动截断长对话，极长会话可能达到服务端上下文限制。没有持久会话历史命令。
 
 ## 开发与测试
@@ -124,11 +133,12 @@ npm run build      # 构建所有 9 个 Raycast 命令
 
 - `src/lib/model.ts`：模型配置、参数定义、迁移、价格估算和凭据编辑规则。
 - `src/lib/chat-api.ts`：OpenAI 兼容请求及类型化 SSE 事件。
-- `src/lib/chat-session.ts`：可独立测试的会话状态机、取消、重新生成、节流与统计。
+- `src/lib/chat-session.ts`：可独立测试的会话状态机、取消、重新生成、节流与统计；区分最近请求尝试与保留的回答。
+- `src/lib/billing.ts` / `account-balance.ts`：费用估算、官方余额协议与凭据边界；`usage-presentation.ts` 将请求和会话统计投影为精简的原生信息栏。
 - `src/lib/settings.ts` / `workflow.ts`：版本化设置、模板及工作流启动计划（不依赖 Raycast）。
 - `src/lib/selection.ts` / `raycast-selection.ts`：可注入的选区操作接口及 Raycast 适配器。
 - `src/hooks/`：React 订阅、设置加载、会话与工作流状态连接。
 - `src/components/`：原生聊天、模型选择、配置与模板表单；入口文件只负责声明各命令。
 - `tests/`：协议、模型、设置、会话、选区、工作流及真实 loopback HTTP 测试。
 
-更多：[初版 DeepSeeker 对比调研](docs/raycast-deepseek-comparison.md)、[实现与优化记录](docs/implementation-review.md)。
+更多：[轻量化对话窗口设计与实机截图](docs/chat-design.md)、[初版 DeepSeeker 对比调研](docs/raycast-deepseek-comparison.md)、[实现与优化记录](docs/implementation-review.md)。

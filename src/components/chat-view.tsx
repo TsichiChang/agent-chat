@@ -1,100 +1,185 @@
 import {
   Action,
   ActionPanel,
-  Color,
   Detail,
-  Form,
   Icon,
   Keyboard,
   List,
   openExtensionPreferences,
-  useNavigation,
 } from "@raycast/api";
 import { useWorkflowSession } from "../hooks/use-workflow-session";
+import { useAccountBalance } from "../hooks/use-account-balance";
 import {
+  type RequestSummary,
   type Turn,
+  messageText,
+  requestMetrics,
   sessionMetrics,
   transcript,
-  turnMarkdown,
 } from "../lib/conversation";
+import {
+  answerMarkdown,
+  conversationMarkdown,
+  conversationPrimaryAction,
+  previewText,
+  rowStatus,
+} from "../lib/chat-presentation";
 import { type Profile, modelId, DEFAULT_PROFILE_ID } from "../lib/model";
-import type { ChatStart } from "../lib/workflow";
+import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
 import { ModelPicker } from "./model-picker";
+import { ChatMetadata } from "./chat-metadata";
+import {
+  FollowUpComposer,
+  MessageComposer,
+  multilineShortcut,
+} from "./message-composer";
 
-const statusLabel = {
-  streaming: "Generating…",
-  complete: "Answered",
-  stopped: "Stopped",
-  error: "Failed",
-};
-const statusIcon = {
-  streaming: { source: Icon.SpeechBubbleActive, tintColor: Color.Blue },
-  complete: Icon.SpeechBubble,
-  stopped: { source: Icon.Stop, tintColor: Color.SecondaryText },
-  error: { source: Icon.ExclamationMark, tintColor: Color.Red },
-};
-
-function ComposeMessage({
-  initialText,
-  onSend,
+function CopyResponse({
+  turn,
+  shortcut,
 }: {
-  initialText: string;
-  onSend: (text: string) => void;
+  turn: Turn;
+  shortcut?: Keyboard.Shortcut;
 }) {
-  const { pop } = useNavigation();
+  return turn.answer ? (
+    <Action.CopyToClipboard
+      title={
+        turn.status === "complete" ? "Copy Response" : "Copy Partial Response"
+      }
+      content={turn.answer}
+      shortcut={shortcut}
+      concealed
+    />
+  ) : null;
+}
+
+function PasteResponse({ turn }: { turn: Turn }) {
+  return turn.answer && turn.status !== "streaming" ? (
+    <Action.Paste
+      title={
+        turn.status === "complete" ? "Paste Response" : "Paste Partial Response"
+      }
+      content={turn.answer}
+    />
+  ) : null;
+}
+
+function TextDetail({ title, text }: { title: string; text: string }) {
   return (
-    <Form
-      navigationTitle="Write Message"
+    <Detail
+      navigationTitle={title}
+      markdown={text}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Send Message"
-            icon={Icon.ArrowRight}
-            onSubmit={(values: { message: string }) => {
-              if (!values.message.trim()) return false;
-              onSend(values.message);
-              pop();
-            }}
+          <Action.CopyToClipboard
+            title={`Copy ${title}`}
+            content={text}
+            concealed
           />
         </ActionPanel>
       }
-    >
-      <Form.TextArea
-        id="message"
-        title="Message"
-        defaultValue={initialText}
-        placeholder="Ask a question or paste text…"
-        autoFocus
-      />
-    </Form>
+    />
   );
 }
 
-function ResponseActions({ turn }: { turn: Turn }) {
-  if (!turn.answer) return null;
-  const label = turn.status === "complete" ? "Response" : "Partial Response";
-  return (
-    <>
-      <Action.CopyToClipboard title={`Copy ${label}`} content={turn.answer} />
-      {turn.status !== "streaming" && (
-        <Action.Paste title={`Paste ${label}`} content={turn.answer} />
-      )}
-    </>
-  );
-}
-
-function ResponseDetail({ turn }: { turn: Turn }) {
+function ResponseDetail({
+  turn,
+  replacement,
+}: {
+  turn: Turn;
+  replacement?: ReplacementOutcome;
+}) {
   return (
     <Detail
-      markdown={turnMarkdown(turn)}
+      navigationTitle="Response"
+      markdown={answerMarkdown(turn, replacement)}
       actions={
         turn.answer ? (
           <ActionPanel>
-            <ResponseActions turn={turn} />
+            <CopyResponse turn={turn} />
+            <PasteResponse turn={turn} />
           </ActionPanel>
         ) : undefined
       }
     />
+  );
+}
+
+function InspectTurnActions({
+  turn,
+  request = turn,
+}: {
+  turn: Turn;
+  request?: RequestSummary;
+}) {
+  return (
+    <>
+      <Action.Push
+        title="View Original Message"
+        icon={Icon.Document}
+        target={
+          <TextDetail title="Original Message" text={messageText(turn)} />
+        }
+      />
+      {turn.reasoning && (
+        <Action.Push
+          title="View Reasoning"
+          icon={Icon.LightBulb}
+          target={<TextDetail title="Reasoning" text={turn.reasoning} />}
+        />
+      )}
+      <Action.Push
+        title="View Request Details"
+        icon={Icon.Info}
+        target={
+          <Detail
+            navigationTitle="Request Details"
+            markdown={requestMetrics(request)}
+          />
+        }
+      />
+    </>
+  );
+}
+
+/** Individual response tools remain available without a permanent sidebar. */
+function MessageBrowser({
+  turns,
+  replacement,
+}: {
+  turns: readonly Turn[];
+  replacement?: ReplacementOutcome;
+}) {
+  return (
+    <List navigationTitle="Messages" searchBarPlaceholder="Find a message…">
+      {[...turns].reverse().map((turn) => {
+        const status = rowStatus(turn, replacement);
+        return (
+          <List.Item
+            key={turn.id}
+            title={previewText(turn.question)}
+            icon={Icon.SpeechBubble}
+            accessories={status ? [{ text: status }] : []}
+            actions={
+              <ActionPanel>
+                <Action.Push
+                  title="View Response"
+                  icon={Icon.Maximize}
+                  target={
+                    <ResponseDetail turn={turn} replacement={replacement} />
+                  }
+                />
+                <CopyResponse turn={turn} />
+                <PasteResponse turn={turn} />
+                <ActionPanel.Section title="Details">
+                  <InspectTurnActions turn={turn} />
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+    </List>
   );
 }
 
@@ -107,201 +192,256 @@ export function ChatView({
 }) {
   const {
     chat,
+    intent,
+    replacementOutcome,
     profile,
     draft,
     setDraft,
     context,
-    selectedId,
-    setSelectedId,
     replacing,
     locked,
-    latestId,
     sendText,
     selectProfile,
     newChat,
     cancelAutomaticReplacement,
   } = useWorkflowSession(profiles, start);
 
-  function primaryActions(turn?: Turn) {
-    if (chat.running)
-      return (
-        <Action
-          title="Stop Response"
-          icon={Icon.Stop}
-          onAction={chat.session.stop}
+  const latest = chat.turns.at(-1);
+  const balance = useAccountBalance(
+    profile,
+    Boolean(latest),
+    chat.stats.requests,
+  );
+  const modelName =
+    profile.id === DEFAULT_PROFILE_ID ? modelId(profile) : profile.name;
+  const title = intent.title ? `${intent.title} · ${modelName}` : modelName;
+  const submit = (text: string) => Boolean(sendText(text));
+  const modelPicker = (
+    <Action.Push
+      title="Switch Model"
+      icon={Icon.Gear}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+      target={
+        <ModelPicker
+          profiles={profiles}
+          selected={profile.id}
+          onSelect={selectProfile}
         />
-      );
-    if (replacing)
-      return (
-        <Action
-          title="Cancel Replacement"
-          icon={Icon.Stop}
-          onAction={cancelAutomaticReplacement}
-        />
-      );
-
-    const hasDraft = Boolean(draft.trim());
-    return (
-      <>
-        {hasDraft && (
-          <Action
-            title="Send Message"
-            icon={Icon.ArrowRight}
-            onAction={() => void sendText(draft)}
-          />
-        )}
-        <Action.Push
-          title={hasDraft ? "Edit Multiline Message" : "Write Message"}
-          icon={Icon.Pencil}
-          target={
-            <ComposeMessage
-              initialText={hasDraft ? draft : ""}
-              onSend={sendText}
-            />
-          }
-        />
-        {turn && turn.id === latestId && (
-          <Action
-            title={
-              turn.status === "complete"
-                ? "Regenerate Response"
-                : "Retry Last Message"
-            }
-            icon={Icon.ArrowClockwise}
-            shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => void chat.session.regenerateLast(turn.id, profile)}
-          />
-        )}
-        <Action.Push
-          title="Switch Model"
-          icon={Icon.Gear}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
-          target={
-            <ModelPicker
-              profiles={profiles}
-              selected={profile.id}
-              onSelect={selectProfile}
-            />
-          }
-        />
-        {(chat.turns.length > 0 || context) && (
-          <Action
-            title="New Chat"
-            icon={Icon.Plus}
-            shortcut={Keyboard.Shortcut.Common.New}
-            onAction={newChat}
-          />
-        )}
-      </>
-    );
-  }
-
-  // Every row exposes the same session actions, including the full transcript.
-  const sessionActions = !replacing && (
-    <>
-      {chat.turns.length > 0 && (
-        <Action.CopyToClipboard
-          title="Copy Conversation"
-          content={transcript(chat.turns)}
-        />
-      )}
-      {chat.stats.requests > 0 && (
-        <Action.Push
-          title="View Session Usage"
-          icon={Icon.BarChart}
-          target={<Detail markdown={sessionMetrics(chat.stats)} />}
-        />
-      )}
-      <Action
-        title="Open Extension Preferences"
-        icon={Icon.Gear}
-        onAction={openExtensionPreferences}
-      />
-    </>
+      }
+    />
+  );
+  const reset = (
+    <Action
+      title="New Chat"
+      icon={Icon.Plus}
+      shortcut={Keyboard.Shortcut.Common.New}
+      onAction={newChat}
+    />
+  );
+  const preferences = (
+    <Action
+      title="Open Extension Preferences"
+      icon={Icon.Gear}
+      onAction={openExtensionPreferences}
+    />
   );
 
-  function actions(turn?: Turn) {
+  if (!latest && !locked) {
     return (
-      <ActionPanel>
-        <ActionPanel.Section>{primaryActions(turn)}</ActionPanel.Section>
-        {!replacing && (
+      <MessageComposer
+        title={title}
+        placeholder={
+          context
+            ? "Ask about selected text…"
+            : intent.instructions
+              ? "Enter text to process…"
+              : "Ask anything…"
+        }
+        heading={
+          context
+            ? "Ask about your selection"
+            : (intent.title ?? "Ask anything")
+        }
+        description={
+          intent.notice ??
+          (context
+            ? previewText(context, 160)
+            : "Type a message and press Return.")
+        }
+        draft={draft}
+        onDraftChange={setDraft}
+        onSubmit={submit}
+        extraActions={
           <ActionPanel.Section>
-            {turn && <ResponseActions turn={turn} />}
-            {turn && turn.status !== "streaming" && (
+            {modelPicker}
+            {(context || intent.title || draft.trim()) && reset}
+            {context && (
               <Action.Push
-                title="View Full Response"
-                icon={Icon.Maximize}
-                target={<ResponseDetail turn={turn} />}
+                title="View Selected Text"
+                icon={Icon.Document}
+                target={<TextDetail title="Selected Text" text={context} />}
               />
             )}
-            {sessionActions}
+            {preferences}
           </ActionPanel.Section>
-        )}
-      </ActionPanel>
+        }
+      />
     );
   }
 
-  const welcome = [
-    `# ${start.title ?? "Chat with AI"}`,
-    `**Model:** ${modelId(profile)} · ${profile.name}`,
-    start.notice ? `_${start.notice}_` : "",
-    context
-      ? `Selected text will be included in your first message:\n\n${context}`
-      : "Type a message above and press **Enter**. The reply will stream here. Send another message to continue the conversation.",
-    "Use **Write Message** for multiline input or **Switch Model** to select another saved profile. Add models and templates with **Manage AI Settings**.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  return (
-    <List
-      navigationTitle={`${start.title ?? "Chat"} · ${profile.id === DEFAULT_PROFILE_ID ? modelId(profile) : `${profile.name} · ${modelId(profile)}`}`}
-      searchBarPlaceholder={
-        chat.running
-          ? "Generating… (Enter to stop)"
-          : replacing
-            ? "Verifying selection…"
-            : context
-              ? "Ask about the selected text…"
-              : "Type a message and press Enter…"
-      }
-      searchText={draft}
-      onSearchTextChange={setDraft}
-      filtering={false}
-      isLoading={locked}
-      isShowingDetail
-      selectedItemId={selectedId}
-      onSelectionChange={(id) => {
-        if (id) setSelectedId(id);
-      }}
-    >
-      {chat.turns.length === 0 ? (
-        <List.Item
-          id="welcome"
-          title={context ? "Selected Text" : "New Conversation"}
-          icon={Icon.SpeechBubble}
-          detail={<List.Item.Detail markdown={welcome} />}
-          actions={actions()}
+  const primary = conversationPrimaryAction({
+    running: chat.running,
+    replacing,
+    latest,
+    // One-shot text workflows are designed around using their result immediately.
+    copyFirst: Boolean(intent.instructions && chat.turns.length === 1),
+  });
+  const continueChat = (
+    <Action.Push
+      title="Ask Follow-Up"
+      icon={Icon.ArrowRight}
+      target={
+        <FollowUpComposer
+          initialText={draft}
+          onDraftChange={setDraft}
+          onSubmit={submit}
         />
-      ) : (
-        <List.Section title="Conversation">
-          {chat.turns.map((turn) => (
-            <List.Item
-              key={turn.id}
-              id={turn.id}
-              title={(
-                turn.question.split(/\r?\n/).find((line) => line.trim()) ??
-                "Message"
-              )
-                .trim()
-                .slice(0, 120)}
-              icon={statusIcon[turn.status]}
-              accessories={[{ text: statusLabel[turn.status] }]}
-              detail={<List.Item.Detail markdown={turnMarkdown(turn)} />}
-              actions={actions(turn)}
-            />
-          ))}
-        </List.Section>
-      )}
-    </List>
+      }
+    />
+  );
+  const retry =
+    latest && !locked ? (
+      <Action
+        title={
+          latest.status === "complete"
+            ? "Regenerate Response"
+            : "Retry Last Message"
+        }
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={() => void chat.session.regenerateLast(latest.id, profile)}
+      />
+    ) : null;
+  const copy = latest?.answer ? (
+    <CopyResponse turn={latest} shortcut={Keyboard.Shortcut.Common.CopyName} />
+  ) : null;
+  const primaryActions = {
+    stop: (
+      <Action
+        title="Stop Response"
+        icon={Icon.Stop}
+        onAction={chat.session.stop}
+      />
+    ),
+    cancelReplacement: (
+      <Action
+        title="Cancel Replacement"
+        icon={Icon.Stop}
+        onAction={cancelAutomaticReplacement}
+      />
+    ),
+    retry,
+    copy,
+    compose: continueChat,
+  };
+
+  return (
+    <Detail
+      navigationTitle={title}
+      isLoading={locked}
+      metadata={
+        <ChatMetadata
+          request={chat.lastRequest}
+          stats={chat.stats}
+          balance={balance.state}
+        />
+      }
+      markdown={
+        latest
+          ? conversationMarkdown(chat.turns, replacementOutcome)
+          : "_Preparing your request…_"
+      }
+      actions={
+        <ActionPanel>
+          <ActionPanel.Section>
+            {primaryActions[primary]}
+            {!locked && primary !== "compose" && continueChat}
+            {!replacing && primary !== "copy" && copy}
+            {!locked && latest && <PasteResponse turn={latest} />}
+            {!locked && primary !== "retry" && retry}
+          </ActionPanel.Section>
+          {!locked && (
+            <ActionPanel.Section title="Conversation">
+              <Action.Push
+                title="Write Multiline Message"
+                icon={Icon.Pencil}
+                shortcut={multilineShortcut}
+                target={
+                  <FollowUpComposer
+                    initialText={draft}
+                    onDraftChange={setDraft}
+                    onSubmit={submit}
+                    multiline
+                  />
+                }
+              />
+              {modelPicker}
+              {reset}
+              <Action.CopyToClipboard
+                title="Copy Conversation"
+                content={transcript(chat.turns)}
+                concealed
+              />
+            </ActionPanel.Section>
+          )}
+          {!locked && latest && (
+            <ActionPanel.Section title="Details">
+              <Action.Push
+                title="View Latest Response"
+                icon={Icon.Maximize}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                target={
+                  <ResponseDetail
+                    turn={latest}
+                    replacement={replacementOutcome}
+                  />
+                }
+              />
+              <InspectTurnActions turn={latest} request={chat.lastRequest} />
+              {balance.canRefresh && (
+                <Action
+                  title="Refresh Account Balance"
+                  icon={Icon.ArrowClockwise}
+                  onAction={balance.refresh}
+                />
+              )}
+              {chat.turns.length > 1 && (
+                <Action.Push
+                  title="Browse Messages"
+                  icon={Icon.List}
+                  target={
+                    <MessageBrowser
+                      turns={chat.turns}
+                      replacement={replacementOutcome}
+                    />
+                  }
+                />
+              )}
+              <Action.Push
+                title="View Session Usage"
+                icon={Icon.BarChart}
+                target={
+                  <Detail
+                    navigationTitle="Session Usage"
+                    markdown={sessionMetrics(chat.stats)}
+                  />
+                }
+              />
+              {preferences}
+            </ActionPanel.Section>
+          )}
+        </ActionPanel>
+      }
+    />
   );
 }

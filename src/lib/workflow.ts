@@ -1,6 +1,11 @@
 import type { SelectionSnapshot } from "./selection.ts";
 import { type PromptTemplate, templateInstructions } from "./settings.ts";
 
+export type ReplacementOutcome = Readonly<
+  | { turnId: string; status: "replaced" }
+  | { turnId: string; status: "not-replaced"; reason: string }
+>;
+
 export type ChatStart = {
   title?: string;
   question?: string;
@@ -11,10 +16,6 @@ export type ChatStart = {
   profileId?: string;
   replaceTarget?: SelectionSnapshot;
 };
-
-export function askWithContext(question: string, context?: string): string {
-  return context ? `${question}\n\nSelected text:\n${context}` : question;
-}
 
 export function chatStart(query?: string): ChatStart {
   return { question: query?.trim() || undefined };

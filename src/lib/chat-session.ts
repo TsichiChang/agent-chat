@@ -1,20 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { type Message, type StreamEvent, streamChat } from "./chat-api.ts";
+import { estimateRequestCost } from "./billing.ts";
 import {
+  type RequestSummary,
   type SessionStats,
   type Turn,
+  type TurnInput,
   buildMessages,
   EMPTY_STATS,
   recordRequest,
+  requestSummary,
 } from "./conversation.ts";
-import { type ChatConfig, estimateCost, modelId } from "./model.ts";
+import { type ChatConfig, modelId } from "./model.ts";
 
 export type SessionSnapshot = Readonly<{
   turns: readonly Turn[];
   stats: SessionStats;
+  lastRequest?: RequestSummary;
   running: boolean;
 }>;
-export type RequestOptions = { profile: ChatConfig; instructions?: string };
+export type RequestOptions = Omit<TurnInput, "question"> & {
+  profile: ChatConfig;
+};
 type Transport = (
   config: ChatConfig,
   messages: Message[],
@@ -66,14 +73,14 @@ export class ChatSession {
     if (!last || last.id !== expectedId) return Promise.resolve(undefined);
     return this.execute(
       last.question,
-      { profile, instructions: last.instructions },
+      { profile, instructions: last.instructions, context: last.context },
       last,
     );
   }
 
   private async execute(
     question: string,
-    { profile, instructions }: RequestOptions,
+    { profile, instructions, context }: RequestOptions,
     replacement?: Turn,
   ): Promise<Turn | undefined> {
     if (!question.trim() || this.active) return;
@@ -84,6 +91,7 @@ export class ChatSession {
     let turn: Turn = {
       id: randomUUID(),
       question,
+      context,
       instructions,
       answer: "",
       reasoning: "",
@@ -91,7 +99,12 @@ export class ChatSession {
       status: "streaming",
     };
     this.active = controller;
-    this.commit({ ...this.snapshot, turns: [...prefix, turn], running: true });
+    this.commit({
+      ...this.snapshot,
+      turns: [...prefix, turn],
+      lastRequest: requestSummary(turn),
+      running: true,
+    });
     let lastUpdate = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -99,7 +112,11 @@ export class ChatSession {
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       lastUpdate = performance.now();
-      this.commit({ ...this.snapshot, turns: [...prefix, turn] });
+      this.commit({
+        ...this.snapshot,
+        turns: [...prefix, turn],
+        lastRequest: requestSummary(turn),
+      });
     };
     const publish = () => {
       const wait = 40 - (performance.now() - lastUpdate);
@@ -126,7 +143,14 @@ export class ChatSession {
             reasoning: turn.reasoning + event.reasoning,
           };
           publish();
-        } else turn = { ...turn, usage: event.usage };
+        } else {
+          turn = {
+            ...turn,
+            usage: event.usage,
+            estimatedCost: estimateRequestCost(event.usage, profile),
+          };
+          publish();
+        }
       }
       controller.signal.throwIfAborted();
       if (!turn.answer.trim())
@@ -145,7 +169,6 @@ export class ChatSession {
       turn = {
         ...turn,
         elapsedMs: performance.now() - start,
-        estimatedCost: estimateCost(turn.usage, profile.pricing),
       };
       // A failed regeneration must not erase a previously valid answer or its context.
       const visibleTurn =
@@ -162,6 +185,7 @@ export class ChatSession {
       this.commit({
         turns: [...prefix, visibleTurn],
         stats: recordRequest(this.snapshot.stats, turn),
+        lastRequest: requestSummary(turn),
         running: false,
       });
     }

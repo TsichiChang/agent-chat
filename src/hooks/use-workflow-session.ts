@@ -3,27 +3,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "./use-chat";
 import { type Profile, completionURL, DEFAULT_PROFILE_ID } from "../lib/model";
 import { raycastSelection } from "../lib/raycast-selection";
-import { askWithContext, type ChatStart } from "../lib/workflow";
+import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
 
 export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
   const chat = useChat();
+  const [intent, setIntent] = useState<
+    Pick<ChatStart, "title" | "notice" | "instructions">
+  >(() => ({
+    title: start.title,
+    notice: start.notice,
+    instructions: start.instructions,
+  }));
   const [profileId, setProfileId] = useState(
     start.profileId ?? DEFAULT_PROFILE_ID,
   );
   const profile = profiles.find((item) => item.id === profileId) ?? profiles[0];
   const [draft, setDraft] = useState(start.initialDraft ?? "");
   const [context, setContext] = useState(start.context);
-  const [selectedId, setSelectedId] = useState("welcome");
   const [replacing, setReplacing] = useState(Boolean(start.replaceTarget));
+  const [replacementOutcome, setReplacementOutcome] =
+    useState<ReplacementOutcome>();
   const started = useRef(false);
   const alive = useRef(true);
   const cancelReplacement = useRef(false);
-  const latestId = chat.turns.at(-1)?.id;
   const locked = chat.running || replacing;
-
-  useEffect(() => {
-    setSelectedId(latestId ?? "welcome");
-  }, [latestId]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -36,16 +39,20 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     (text: string, selectedText?: string) => {
       setDraft("");
       setContext(undefined);
-      return session.send(askWithContext(text, selectedText), {
+      return session.send(text, {
         profile,
-        instructions: session.hasCompletedTurn ? undefined : start.instructions,
+        context: selectedText,
+        instructions: session.hasCompletedTurn
+          ? undefined
+          : intent.instructions,
       });
     },
-    [session, profile, start.instructions],
+    [session, profile, intent.instructions],
   );
 
   function sendText(text: string) {
     if (!text.trim() || locked || session.getSnapshot().running) return;
+    started.current = true;
     return sendQuestion(text, context);
   }
 
@@ -59,26 +66,42 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
       if (start.replaceTarget) setReplacing(true);
       try {
         const turn = await sendQuestion(initialQuestion, start.context);
-        if (
-          start.replaceTarget &&
-          turn?.status === "complete" &&
-          alive.current
-        ) {
-          try {
-            await raycastSelection.replace(
-              start.replaceTarget,
-              turn.answer,
-              () => alive.current && !cancelReplacement.current,
-            );
-            if (alive.current)
-              await showToast(Toast.Style.Success, "Selected text replaced");
-          } catch (e) {
-            if (alive.current)
-              await showToast(
-                Toast.Style.Failure,
-                "Could not replace selected text",
-                e instanceof Error ? e.message : String(e),
+        if (start.replaceTarget && turn && alive.current) {
+          if (turn.status !== "complete") {
+            setReplacementOutcome({
+              turnId: turn.id,
+              status: "not-replaced",
+              reason: "Generation did not complete. Original text unchanged.",
+            });
+          } else {
+            let outcome: ReplacementOutcome;
+            try {
+              await raycastSelection.replace(
+                start.replaceTarget,
+                turn.answer,
+                () => alive.current && !cancelReplacement.current,
               );
+              outcome = { turnId: turn.id, status: "replaced" };
+            } catch (e) {
+              outcome = {
+                turnId: turn.id,
+                status: "not-replaced",
+                reason: e instanceof Error ? e.message : String(e),
+              };
+            }
+            if (alive.current) {
+              setReplacementOutcome(outcome);
+              // The paste outcome must not depend on toast delivery.
+              await (
+                outcome.status === "replaced"
+                  ? showToast(Toast.Style.Success, "Selected text replaced")
+                  : showToast(
+                      Toast.Style.Failure,
+                      "Could not replace selected text",
+                      outcome.reason,
+                    )
+              ).catch(() => undefined);
+            }
           }
         }
       } catch (e) {
@@ -117,22 +140,23 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
 
   function newChat() {
     if (locked || !session.reset()) return;
+    started.current = true;
+    setIntent({});
     setDraft("");
     setContext(undefined);
-    setSelectedId("welcome");
+    setReplacementOutcome(undefined);
   }
 
   return {
     chat,
+    intent,
+    replacementOutcome,
     profile,
     draft,
     setDraft,
     context,
-    selectedId,
-    setSelectedId,
     replacing,
     locked,
-    latestId,
     sendText,
     selectProfile,
     newChat,

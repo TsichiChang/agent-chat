@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUILTIN_TEMPLATES } from "../src/lib/settings.ts";
+import { messageText } from "../src/lib/conversation.ts";
 import {
   askSelectedStart,
-  askWithContext,
   chatStart,
   templateStart,
 } from "../src/lib/workflow.ts";
@@ -29,10 +29,10 @@ test("Ask Selected does not silently send a bare query when selection is missing
 
 test("selected text preserves its original whitespace in the user question", () => {
   assert.equal(
-    askWithContext("Explain", "  selected\ntext\n"),
+    messageText({ question: "Explain", context: "  selected\ntext\n" }),
     "Explain\n\nSelected text:\n  selected\ntext\n",
   );
-  assert.equal(askWithContext("Explain"), "Explain");
+  assert.equal(messageText({ question: "Explain" }), "Explain");
 });
 
 test("quick templates preserve source text and support manual input, language, and assigned profiles", () => {

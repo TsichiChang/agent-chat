@@ -1,9 +1,11 @@
 import type { Message } from "./chat-api.ts";
 import type { TokenUsage } from "./model.ts";
+import { type CostEstimate, type CostRange, formatCost } from "./billing.ts";
 
 export type Turn = Readonly<{
   id: string;
   question: string;
+  context?: string;
   answer: string;
   reasoning: string;
   status: "streaming" | "complete" | "stopped" | "error";
@@ -12,10 +14,20 @@ export type Turn = Readonly<{
   error?: string;
   elapsedMs?: number;
   usage?: TokenUsage;
-  estimatedCost?: number;
+  estimatedCost?: CostEstimate;
   regenerationNotice?: string;
   instructions?: string;
 }>;
+
+export type RequestSummary = Pick<
+  Turn,
+  "model" | "endpointHost" | "status" | "usage" | "elapsedMs" | "estimatedCost"
+>;
+
+export function requestSummary(turn: Turn): RequestSummary {
+  const { model, endpointHost, status, usage, elapsedMs, estimatedCost } = turn;
+  return { model, endpointHost, status, usage, elapsedMs, estimatedCost };
+}
 
 export type SessionStats = Readonly<{
   requests: number;
@@ -24,7 +36,7 @@ export type SessionStats = Readonly<{
   input: number;
   output: number;
   total: number;
-  estimatedCost: number;
+  estimatedCost: CostRange;
   elapsedMs: number;
 }>;
 export const EMPTY_STATS: SessionStats = {
@@ -34,7 +46,7 @@ export const EMPTY_STATS: SessionStats = {
   input: 0,
   output: 0,
   total: 0,
-  estimatedCost: 0,
+  estimatedCost: { min: 0, max: 0 },
   elapsedMs: 0,
 };
 
@@ -46,15 +58,24 @@ export function recordRequest(stats: SessionStats, turn: Turn): SessionStats {
     input: stats.input + (turn.usage?.input ?? 0),
     output: stats.output + (turn.usage?.output ?? 0),
     total: stats.total + (turn.usage?.total ?? 0),
-    estimatedCost: stats.estimatedCost + (turn.estimatedCost ?? 0),
+    estimatedCost: {
+      min: stats.estimatedCost.min + (turn.estimatedCost?.min ?? 0),
+      max: stats.estimatedCost.max + (turn.estimatedCost?.max ?? 0),
+    },
     elapsedMs: stats.elapsedMs + (turn.elapsedMs ?? 0),
   };
+}
+
+export type TurnInput = Pick<Turn, "question" | "context" | "instructions">;
+
+export function messageText({ question, context }: TurnInput): string {
+  return context ? `${question}\n\nSelected text:\n${context}` : question;
 }
 
 export function buildMessages(
   systemPrompt: string | undefined,
   history: readonly Turn[],
-  current: Pick<Turn, "question" | "instructions">,
+  current: TurnInput,
 ): Message[] {
   const messages: Message[] = [];
   const instructions = [systemPrompt?.trim(), current.instructions?.trim()]
@@ -64,38 +85,39 @@ export function buildMessages(
   for (const turn of history) {
     if (turn.status !== "complete") continue;
     messages.push(
-      { role: "user", content: turn.question },
+      { role: "user", content: messageText(turn) },
       { role: "assistant", content: turn.answer },
     );
   }
-  messages.push({ role: "user", content: current.question });
+  messages.push({ role: "user", content: messageText(current) });
   return messages;
 }
 
 export function transcript(turns: readonly Turn[]): string {
   return turns
-    .map(
-      (turn) =>
-        `## You\n\n${turn.question}\n\n## AI (${turn.model})\n\n${turn.answer || "_(No answer)_"}`,
+    .map((turn) =>
+      [
+        `## You\n\n${messageText(turn)}`,
+        `## AI (${turn.model})\n\n${turn.answer || "_(No answer)_"}`,
+        responseStatus(turn),
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
     )
     .join("\n\n---\n\n");
 }
 
-function money(value: number): string {
-  if (value > 0 && value < 0.000001) return "< $0.000001";
-  return `$${value.toFixed(6)}`;
-}
-
-export function requestMetrics(turn: Turn): string {
+export function requestMetrics(turn: RequestSummary): string {
   if (turn.status === "streaming") return "";
   const usage = turn.usage;
   return [
     `**Model:** ${turn.model}${turn.endpointHost ? ` · ${turn.endpointHost}` : ""}`,
+    `**Status:** ${turn.status === "error" ? "Failed" : turn.status === "stopped" ? "Stopped" : "Complete"}`,
     `**Elapsed:** ${((turn.elapsedMs ?? 0) / 1000).toFixed(1)} s`,
     usage
       ? `**Tokens:** ${usage.input.toLocaleString()} input · ${usage.output.toLocaleString()} output · ${usage.total.toLocaleString()} total${usage.cachedInput === undefined ? "" : ` (${usage.cachedInput.toLocaleString()} cached input)`}`
       : "**Tokens:** Not reported by endpoint",
-    `**Estimated cost:** ${turn.estimatedCost === undefined ? "Unavailable (requires usage and configured prices)" : money(turn.estimatedCost)}`,
+    `**Estimated cost:** ${formatCost(turn.estimatedCost)}${turn.estimatedCost?.source === "deepseek-published" ? " (published off-peak/peak rates; actual billing may differ)" : ""}`,
   ].join("\n\n");
 }
 
@@ -103,28 +125,19 @@ export function sessionMetrics(stats: SessionStats): string {
   const tokens = stats.reported
     ? `${stats.total.toLocaleString()} (${stats.input.toLocaleString()} input / ${stats.output.toLocaleString()} output)`
     : "Unavailable";
-  return `# Session usage\n\n${stats.requests} request attempt(s) · ${(stats.elapsedMs / 1000).toFixed(1)} s total\n\n**Reported tokens:** ${tokens} · ${stats.reported}/${stats.requests} attempts reported usage\n\n**Estimated cost:** ${stats.priced ? money(stats.estimatedCost) : "Unavailable"} · ${stats.priced}/${stats.requests} attempts priced\n\n_Estimates use configured USD prices, not actual invoices. Regenerated and failed requests count toward the session total; missing usage is not treated as free._`;
+  return `# Session usage\n\n${stats.requests} request attempt(s) · ${(stats.elapsedMs / 1000).toFixed(1)} s total\n\n**Reported tokens:** ${tokens} · ${stats.reported}/${stats.requests} attempts reported usage\n\n**Estimated cost:** ${formatCost(stats.priced ? stats.estimatedCost : undefined)} · ${stats.priced}/${stats.requests} attempts priced\n\n_Estimates use configured USD prices or published DeepSeek price ranges, not actual invoices. Regenerated and failed requests count toward the session total; missing usage is not treated as free._`;
 }
 
-export function turnMarkdown(turn: Turn): string {
-  const status = {
-    streaming:
-      turn.answer || turn.reasoning
-        ? "_Generating…_"
-        : "_Waiting for response…_",
-    complete: "",
-    stopped:
-      "_Response stopped. Partial output is not included in subsequent context._",
-    error: `**Request failed:** ${turn.error ?? "Unknown error"}`,
-  }[turn.status];
-  return [
-    `## You\n\n${turn.question}`,
-    `## AI\n\n${turn.answer || (turn.reasoning ? "_Reasoning…_" : "")}`,
-    status,
-    turn.regenerationNotice ? `**Note:** ${turn.regenerationNotice}` : "",
-    turn.reasoning ? `### Reasoning\n\n${turn.reasoning}` : "",
-    turn.status === "streaming" ? "" : `---\n\n${requestMetrics(turn)}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+export function responseStatus(turn: Turn): string {
+  switch (turn.status) {
+    case "streaming":
+      if (turn.answer) return "_Generating…_";
+      return turn.reasoning ? "_Thinking…_" : "_Waiting for response…_";
+    case "stopped":
+      return "_Stopped. Partial output is not included in subsequent context._";
+    case "error":
+      return `**Request failed:** ${turn.error ?? "Unknown error"}`;
+    case "complete":
+      return "";
+  }
 }
