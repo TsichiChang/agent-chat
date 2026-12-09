@@ -1,9 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "deepseek-chat",
+  "name": "agent-chat",
   "type": "module",
-  "title": "DeepSeek Chat",
-  "description": "Chat with DeepSeek or any OpenAI-compatible model with streaming replies.",
+  "title": "Agent Chat",
+  "description": "A lightweight AI chat window with streaming replies, multi-model support, and quick text actions.",
   "icon": "extension-icon.png",
   "author": "zeki",
   "license": "MIT",
@@ -13,11 +13,19 @@
   "categories": [
     "Productivity"
   ],
+  "keywords": [
+    "AI",
+    "Chat",
+    "LLM",
+    "DeepSeek",
+    "OpenAI",
+    "Ollama"
+  ],
   "commands": [
     {
       "name": "chat",
       "title": "Chat with AI",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Start a streaming conversation with an OpenAI-compatible model.",
       "mode": "view",
       "arguments": [
@@ -32,7 +40,7 @@
     {
       "name": "ask-selected",
       "title": "Ask Selected Text",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Ask a question about text selected in another app.",
       "mode": "view",
       "arguments": [
@@ -47,14 +55,14 @@
     {
       "name": "summarize",
       "title": "Summarize",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Summarize selected text using a configurable AI prompt.",
       "mode": "view"
     },
     {
       "name": "translate",
       "title": "Translate",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Translate selected text using a configurable AI prompt.",
       "mode": "view",
       "arguments": [
@@ -69,35 +77,35 @@
     {
       "name": "rewrite",
       "title": "Rewrite",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Rewrite selected text for clarity using AI.",
       "mode": "view"
     },
     {
       "name": "fix-writing",
       "title": "Fix Writing",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Correct spelling, grammar, and punctuation in selected text.",
       "mode": "view"
     },
     {
       "name": "custom-action",
       "title": "Custom Action",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Run a saved AI prompt template on selected text.",
       "mode": "view"
     },
     {
       "name": "replace-selected",
       "title": "Replace Selected Text",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Generate and safely replace selected text using an AI prompt template.",
       "mode": "view"
     },
     {
       "name": "manage-ai",
       "title": "Manage AI Settings",
-      "subtitle": "DeepSeek Chat",
+      "subtitle": "Agent Chat",
       "description": "Manage model profiles, endpoint credentials, and prompt templates.",
       "mode": "view"
     }
@@ -250,6 +258,7 @@
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
+    "publish": "ray publish",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",

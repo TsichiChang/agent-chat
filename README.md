@@ -1,4 +1,4 @@
-# DeepSeek Chat for Raycast
+# Agent Chat for Raycast
 
 一个面向 Raycast 2.x 的原生 AI 聊天及文本处理扩展。基于 OpenAI Chat Completions API，支持 DeepSeek、OpenAI、Ollama 和其他兼容服务。无需 Raycast AI 订阅，模型服务的计费由各自提供商负责。
 
@@ -13,9 +13,11 @@ npm run dev
 
 Raycast 会加载扩展，并在代码修改时自动重新编译。在 Raycast 搜索 **Chat with AI**，打开 Extensions Preferences 配置默认模型。你也可以直接搜索 **Manage AI Settings** 来创建更多模型配置和 Prompt 模板。
 
+从旧版 DeepSeek Chat 升级时，扩展 ID 已改为 `agent-chat`。Raycast 会将其视为新的扩展；请重新配置模型和快捷键。旧版的配置不会被自动删除。
+
 ## 模型配置
 
-默认模型由 Raycast Settings → Extensions → DeepSeek Chat 管理：
+默认模型由 Raycast Settings → Extensions → Agent Chat 管理：
 
 | 参数                                | 说明                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------ |
