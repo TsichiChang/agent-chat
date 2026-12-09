@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DeepSeek Chat · 初版界面原型</title>
+  <!-- Historical prototype of the initial native views, before the P0–P3 expansion. No network or persistence. -->
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--foreground, #e8e8ec);
+      font:
+        13px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        var(--font-sans, sans-serif);
+    }
+    input,
+    textarea,
+    button {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    .label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 4px 1px 12px;
+      color: var(--muted-foreground, #aaaab5);
+      font-size: 12px;
+    }
+    .label strong {
+      color: var(--foreground, #ededf1);
+    }
+    .window {
+      background: var(--card, #26262b);
+      color: var(--card-foreground, #eeeef2);
+      border: 1px solid var(--border, #454550);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 6px 18px #0003;
+    }
+    .nav {
+      padding: 10px 15px 0;
+      color: var(--muted-foreground, #aaaab5);
+      font-size: 12px;
+    }
+    .search {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 15px 13px;
+    }
+    .search span {
+      font-size: 22px;
+      line-height: 1;
+      opacity: 0.65;
+    }
+    .search input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 17px;
+    }
+    .search input::placeholder {
+      color: var(--muted-foreground, #aaaab5);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(145px, 35%) 1fr;
+      border-top: 1px solid var(--border, #454550);
+      min-height: 320px;
+    }
+    aside {
+      border-right: 1px solid var(--border, #454550);
+      padding: 9px 6px;
+      min-width: 0;
+    }
+    .section {
+      padding: 3px 7px 7px;
+      color: var(--muted-foreground, #aaaab5);
+      font-size: 11px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      border: 0;
+      border-radius: 6px;
+      text-align: left;
+      padding: 8px;
+      background: none;
+    }
+    .row:hover,
+    .row[aria-current="true"] {
+      background: var(--secondary, #41414b);
+    }
+    .row span:nth-child(2) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row small {
+      margin-left: auto;
+      color: var(--muted-foreground, #aaaab5);
+      white-space: nowrap;
+    }
+    .detail {
+      padding: 16px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .detail h2 {
+      font-size: 15px;
+      margin: 0 0 6px;
+    }
+    .detail p {
+      margin: 0 0 14px;
+      white-space: pre-wrap;
+    }
+    .sample {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--code-background, #19191e);
+      font: 12px/1.6 var(--font-mono, monospace);
+      white-space: pre-wrap;
+    }
+    .status {
+      margin-top: 8px;
+      color: var(--muted-foreground, #aaaab5);
+      font-size: 12px;
+    }
+    .solo {
+      border-top: 1px solid var(--border, #454550);
+      min-height: 320px;
+      padding: 20px;
+    }
+    .form {
+      display: grid;
+      gap: 10px;
+    }
+    .form textarea {
+      resize: vertical;
+      min-height: 170px;
+      width: 100%;
+      border: 1px solid var(--border, #454550);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--background, #202025);
+    }
+    footer {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border, #454550);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: auto;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .brand b {
+      color: var(--accent, #a99cff);
+    }
+    .action,
+    .switch button,
+    .menu button,
+    .back {
+      border: 0;
+      border-radius: 6px;
+      background: var(--secondary, #41414b);
+      padding: 4px 8px;
+    }
+    .back {
+      margin-right: 5px;
+    }
+    kbd {
+      font: 11px var(--font-mono, monospace);
+      opacity: 0.75;
+      margin-left: 4px;
+    }
+    .menu {
+      position: absolute;
+      z-index: 1;
+      right: 9px;
+      bottom: 46px;
+      display: grid;
+      gap: 4px;
+      padding: 6px;
+      border: 1px solid var(--border, #454550);
+      border-radius: 9px;
+      background: var(--popover, #33333a);
+      box-shadow: 0 5px 14px #0004;
+    }
+    .menu button {
+      text-align: left;
+    }
+    .switch {
+      display: flex;
+      width: max-content;
+      max-width: 100%;
+      margin: 13px auto 7px;
+      gap: 9px;
+      align-items: center;
+      padding: 4px;
+      border: 1px solid var(--border, #454550);
+      border-radius: 10px;
+      background: var(--card, #26262b);
+    }
+    .switch output {
+      text-align: center;
+      min-width: 140px;
+      font-size: 12px;
+    }
+    .hint {
+      text-align: center;
+      color: var(--muted-foreground, #aaaab5);
+      font-size: 11px;
+      margin: 0 0 4px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 500px) {
+      .split {
+        grid-template-columns: 115px 1fr;
+      }
+      .row small {
+        display: none;
+      }
+      .detail {
+        padding: 13px 10px;
+      }
+      .brand span {
+        display: none;
+      }
+      .label {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <main>
+    <div class="label">
+      <strong>DeepSeek Chat · 初版实现</strong
+      ><span>历史交互原型 · 非实机截图</span>
+    </div>
+    <section class="window" aria-label="Raycast 聊天窗口原型">
+      <div class="nav" id="nav"></div>
+      <div class="search" id="search">
+        <span aria-hidden="true">⌕</span
+        ><input
+          id="draft"
+          aria-label="消息"
+          placeholder="Type a message and press Enter…"
+        />
+      </div>
+      <div class="split" id="split">
+        <aside id="history" aria-label="对话历史"></aside>
+        <article id="answer" class="detail"></article>
+      </div>
+      <article id="full" class="solo detail" hidden></article>
+      <div id="compose" class="solo form" hidden>
+        <label for="message">Message</label
+        ><textarea
+          id="message"
+          placeholder="Ask a question or paste text…"
+        ></textarea>
+      </div>
+      <footer>
+        <div class="brand">
+          <b aria-hidden="true">◆</b><span>DeepSeek Chat</span>
+        </div>
+        <button class="action" id="primary"></button>
+        <button
+          class="action"
+          id="actions"
+          aria-expanded="false"
+          aria-controls="menu"
+        >
+          Actions <kbd>⌘K</kbd>
+        </button>
+        <div class="menu" id="menu" hidden></div>
+      </footer>
+    </section>
+    <nav class="switch" aria-label="原型视图切换">
+      <button id="prev" aria-label="上一视图">←</button
+      ><output id="viewLabel"></output
+      ><button id="next" aria-label="下一视图">→</button>
+    </nav>
+    <p class="hint">输入任意消息并按 Enter 试试。回复为模拟，不联网。</p>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const views = ["chat", "full", "compose"];
+    const names = [
+      "聊天 · 分栏视图",
+      "查看回复 · 全宽视图",
+      "撰写消息 · 多行表单",
+    ];
+    let current = views.includes(
+      new URLSearchParams(location.search).get("variant"),
+    )
+      ? new URLSearchParams(location.search).get("variant")
+      : "chat";
+    const example =
+      "把参数逐个写在函数调用里，或者用反斜杠接续较长的命令。反斜杠后不要留空格。";
+    const code =
+      'curl https://example.com/v1/chat/completions \\\n  -H "Content-Type: application/json" \\\n  -d \'{"model":"deepseek-chat"}\'';
+    let turns = [
+      {
+        q: "curl 怎么发送 JSON？",
+        a: "用 -H 设置 Content-Type，再用 -d 传入 JSON 请求体。",
+      },
+      { q: "那命令太长怎么换行？", a: example, code },
+    ];
+    let selected = 1;
+    let timer = null;
+    function node(tag, text, cls) {
+      const el = document.createElement(tag);
+      if (text != null) el.textContent = text;
+      if (cls) el.className = cls;
+      return el;
+    }
+    function button(text, run, cls) {
+      const b = node("button", text, cls);
+      b.onclick = run;
+      return b;
+    }
+    function show(view) {
+      current = view;
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set("variant", view);
+        history.replaceState(null, "", url);
+      } catch {}
+      closeMenu();
+      render();
+    }
+    function cycle(step) {
+      show(
+        views[(views.indexOf(current) + step + views.length) % views.length],
+      );
+    }
+    function closeMenu() {
+      $("menu").hidden = true;
+      $("actions").setAttribute("aria-expanded", "false");
+    }
+    function write() {
+      $("message").value = $("draft").value;
+      show("compose");
+      $("message").focus();
+    }
+    function send(text) {
+      if (timer || !text.trim()) return;
+      const turn = { q: text.trim(), a: "", running: true };
+      turns.push(turn);
+      selected = turns.length - 1;
+      $("draft").value = "";
+      show("chat");
+      const response =
+        "这是模拟的流式回复。你可以继续输入下一条消息，真实插件会把先前已完成的问答一起发送给模型。";
+      let i = 0;
+      timer = setInterval(() => {
+        turn.a = response.slice(0, (i += 2));
+        if (i >= response.length) {
+          clearInterval(timer);
+          timer = null;
+          turn.running = false;
+        }
+        render();
+      }, 45);
+    }
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+      const turn = turns.at(-1);
+      turn.running = false;
+      turn.stopped = true;
+      render();
+    }
+    function reset() {
+      if (timer) stop();
+      turns = [];
+      selected = -1;
+      $("draft").value = "";
+      show("chat");
+    }
+    function renderAnswer(target) {
+      const turn = turns[selected];
+      if (!turn) {
+        target.replaceChildren(
+          node("h2", "Chat with AI"),
+          node(
+            "p",
+            "Type a message above and press Enter.\n\nThe reply will stream here. Send another message to continue the conversation.",
+          ),
+        );
+        return;
+      }
+      target.replaceChildren(
+        node("h2", "You"),
+        node("p", turn.q),
+        node("h2", "AI"),
+        node("p", turn.a),
+      );
+      if (turn.code) target.append(node("pre", turn.code, "sample"));
+      if (turn.running || turn.stopped)
+        target.append(
+          node(
+            "div",
+            turn.running
+              ? turn.a
+                ? "Generating…"
+                : "Waiting for response…"
+              : "Response stopped.",
+            "status",
+          ),
+        );
+    }
+    function render() {
+      const chat = current === "chat";
+      $("search").hidden = !chat;
+      $("split").hidden = !chat;
+      $("full").hidden = current !== "full";
+      $("compose").hidden = current !== "compose";
+      $("nav").replaceChildren();
+      if (!chat) $("nav").append(button("‹", () => show("chat"), "back"));
+      $("nav").append(
+        current === "compose" ? "Write Message" : "Chat · deepseek-chat",
+      );
+      $("viewLabel").textContent = names[views.indexOf(current)];
+      $("history").replaceChildren(
+        node(
+          "div",
+          turns.length ? "Conversation" : "New Conversation",
+          "section",
+        ),
+      );
+      turns.forEach((turn, i) => {
+        const row = button(
+          "",
+          () => {
+            selected = i;
+            render();
+          },
+          "row",
+        );
+        row.setAttribute("aria-current", String(selected === i));
+        row.append(
+          node("span", "◌"),
+          node("span", turn.q),
+          node(
+            "small",
+            turn.running
+              ? "Generating…"
+              : turn.stopped
+                ? "Stopped"
+                : "Answered",
+          ),
+        );
+        $("history").append(row);
+      });
+      renderAnswer($("answer"));
+      renderAnswer($("full"));
+      const primary = $("primary");
+      const [label, run] =
+        current === "compose"
+          ? ["Send Message", () => send($("message").value)]
+          : current === "full"
+            ? ["Copy Response", copy]
+            : timer
+              ? ["Stop Response", stop]
+              : $("draft").value.trim()
+                ? ["Send Message", () => send($("draft").value)]
+                : ["Write Message", write];
+      primary.replaceChildren(label, node("kbd", "↵"));
+      primary.onclick = run;
+      $("actions").hidden = !chat;
+    }
+    async function copy() {
+      try {
+        await navigator.clipboard.writeText(turns[selected]?.a || "");
+        $("primary").textContent = "Copied";
+        setTimeout(render, 900);
+      } catch {}
+    }
+    $("actions").onclick = () => {
+      if (!$("menu").hidden) {
+        closeMenu();
+        return;
+      }
+      const options = [
+        ["Write Message", write],
+        ["View Full Response", () => show("full")],
+        ["New Chat  ⌘N", reset],
+      ];
+      $("menu").replaceChildren(
+        ...options.map(([text, run]) =>
+          button(text, () => {
+            closeMenu();
+            run();
+          }),
+        ),
+      );
+      $("menu").hidden = false;
+      $("actions").setAttribute("aria-expanded", "true");
+    };
+    $("prev").onclick = () => cycle(-1);
+    $("next").onclick = () => cycle(1);
+    $("draft").addEventListener("input", render);
+    $("draft").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        $("primary").click();
+      }
+    });
+    $("message").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing)
+        $("primary").click();
+    });
+    addEventListener("keydown", (e) => {
+      if (e.metaKey && e.key === "k" && current === "chat") {
+        e.preventDefault();
+        $("actions").click();
+      }
+      if (e.metaKey && e.key === "n" && current === "chat") {
+        e.preventDefault();
+        reset();
+      }
+      if (e.key === "Escape") {
+        if (!$("menu").hidden) closeMenu();
+        else if (current !== "chat") show("chat");
+      }
+      if (e.target.closest?.("input,textarea,[contenteditable]")) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+        cycle(e.key === "ArrowLeft" ? -1 : 1);
+    });
+    render();
+  </script>
+</html>

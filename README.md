@@ -1,0 +1,134 @@
+# DeepSeek Chat for Raycast
+
+一个面向 Raycast 2.x 的原生 AI 聊天及文本处理扩展。基于 OpenAI Chat Completions API，支持 DeepSeek、OpenAI、Ollama 和其他兼容服务。无需 Raycast AI 订阅，模型服务的计费由各自提供商负责。
+
+## 本地安装
+
+需要 macOS、Raycast 2.x、Node.js 22.22.2 或更新版本。
+
+```bash
+npm ci
+npm run dev
+```
+
+Raycast 会加载扩展，并在代码修改时自动重新编译。在 Raycast 搜索 **Chat with AI**，打开 Extensions Preferences 配置默认模型。你也可以直接搜索 **Manage AI Settings** 来创建更多模型配置和 Prompt 模板。
+
+## 模型配置
+
+默认模型由 Raycast Settings → Extensions → DeepSeek Chat 管理：
+
+| 参数                                | 说明                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| API Endpoint                        | OpenAI 兼容 API 的 base URL，或完整的 `/chat/completions` URL                  |
+| API Key                             | Bearer token；本地无鉴权服务可留空，使用 Raycast 密码输入类型                  |
+| Model ID                            | 服务端实际接受的模型 ID，默认 `deepseek-flash`                                 |
+| System Prompt                       | 可选系统提示词                                                                 |
+| Translation Language                | 翻译目标语言，默认 English                                                     |
+| Temperature / Top P                 | 可选采样参数，留空使用服务端默认值                                             |
+| Max Tokens / Max Completion Tokens  | 可选输出限制，根据提供商选其中一个，不可同时填写                               |
+| Frequency / Presence Penalty        | 可选频率与出现惩罚                                                             |
+| DeepSeek Thinking                   | 启用、禁用或采用提供商默认思考模式；仅对 DeepSeek 官方 endpoint 发送该专用字段 |
+| Token Usage                         | 请求服务端返回实际 token 用量；默认开启，不兼容 `stream_options` 的服务可关闭  |
+| Input / Cached Input / Output Price | 可选 USD / 每百万 token 的价格，用于费用估算                                   |
+
+配置示例（模型名称以服务端支持的为准）：
+
+| 服务           | API Endpoint                     | Model ID          |
+| -------------- | -------------------------------- | ----------------- |
+| DeepSeek       | `https://api.deepseek.com/v1`    | `deepseek-flash`  |
+| DeepSeek Pro   | `https://api.deepseek.com/v1`    | `deepseek-v4-pro` |
+| OpenAI         | `https://api.openai.com/v1`      | 你的模型 ID       |
+| Ollama（本地） | `http://localhost:11434/v1`      | 已下载的模型名称  |
+| 自定义代理     | `https://your-server.example/v1` | 代理支持的模型 ID |
+
+DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置会自动映射为 `deepseek-flash`，并在未显式配置思考模式时保留旧模型的非思考/思考意图；自定义代理上的同名模型不会被改写。参考 [DeepSeek 官方公告](https://api-docs.deepseek.com/zh-cn/news/news260424/)。
+
+### 多模型配置
+
+1. 搜索 **Manage AI Settings**。
+2. 选择 **Add Model Profile**，填写名称、URL、模型、独立 API Key、参数和价格。
+3. 在聊天窗口按 `⌘⇧M` 或选择 **Switch Model**，选中任意已保存配置。
+4. 已保存配置可以编辑或删除；如果有 Prompt 模板引用它，需先修改模板的模型配置。
+
+每个配置独立绑定 endpoint 与凭据。编辑配置的 endpoint 时，旧 Key 不会被自动带到新地址；若默认 Preferences 的 endpoint 改变但 Key 未修改，则要求确认后才能发送。对话中切换到不同 endpoint 会提示此前的问答将被发送给新服务。远程 API 请使用可信 HTTPS 地址。
+
+## 聊天与操作
+
+- 顶部输入消息，按 Enter 发送；也可以在 Raycast 搜索结果直接填写 Question 启动参数。
+- 右侧实时显示 SSE 回复、Markdown、代码块以及 `reasoning_content` / `reasoning` 推理文本。左侧可浏览当前会话的此前问答。
+- 回复后直接继续输入问题；会自动携带已完成的问答作为上下文。
+- **Write Message** / **Edit Multiline Message** 支持多行输入。
+
+| 操作                                     | 快捷键 / 说明                                                          |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| Send Message                             | Enter                                                                  |
+| Stop Response                            | 生成期间 Enter，保留已显示的部分回复                                   |
+| Regenerate Response / Retry Last Message | `⌘R`，选中最后一轮，使用当前模型重新生成或重试；失败时保留原已完成答案 |
+| Switch Model                             | `⌘⇧M`                                                                  |
+| New Chat                                 | `⌘N`，清空活跃对话与本会话统计                                         |
+| View Full Response                       | 全宽 Markdown 详情                                                     |
+| Copy Response / Copy Conversation        | 复制回复或会话文本                                                     |
+| Paste Response                           | 将回复粘贴至原应用的当前输入位置；部分回复明确标记为 Partial Response  |
+| View Session Usage                       | 查看本会话所有请求尝试的用量、耗时、费用估算                           |
+| Actions                                  | `⌘K`                                                                   |
+
+## 快捷 AI 工作流
+
+所有命令都能在 Raycast 中独立搜索，也可以在 Raycast Settings 中为常用命令分配全局快捷键。
+
+| 命令                  | 用途                                                      |
+| --------------------- | --------------------------------------------------------- |
+| Chat with AI          | 自由提问，多轮聊天                                        |
+| Ask Selected Text     | 捕获选中文字，并结合输入的问题提问                        |
+| Summarize             | 对选中文字生成摘要                                        |
+| Translate             | 翻译选中文字；可通过 Target language 启动参数覆盖默认语言 |
+| Rewrite               | 改写选中文字                                              |
+| Fix Writing           | 修正拼写、语法及标点                                      |
+| Custom Action         | 选择自定义或内置 Prompt 模板处理文本                      |
+| Replace Selected Text | 选择模板，确认后自动生成并替换原选中文字                  |
+| Manage AI Settings    | 管理所有模型配置和 Prompt 模板                            |
+
+除了自由聊天，工作流会先读取选中文字；如果没有找到选区，可以手动输入或粘贴文本。Ask Selected Text 会在没有选区时提示并保留问题草稿，而不是直接发送一个缺少上下文的问题。直接执行 Summarize、Translate、Rewrite 或 Fix Writing 时，若有选区会自动开始流式处理。
+
+### Prompt 模板
+
+在 **Manage AI Settings** 的 Prompt Templates 中，可编辑或恢复内置模板、新建任意数量的自定义模板、指定每个模板使用的模型配置。用 `{{language}}` 引用翻译目标语言。模板提示作为系统消息，实际选中文字作为用户消息，保持文本完整；模板只用于新会话的首次成功处理及其重试，之后可正常追问。重新生成某轮保留该轮原先的工作流提示。
+
+### 自动替换
+
+选中文字 → **Replace Selected Text** → 选择模板 → 确认 **Generate and Replace**。生成完整且成功后，扩展会重新读取前台应用和选区，只有应用身份和文本仍与启动时一致才调用 Raycast 的粘贴 API。停止、失败、取消或检测到变化均不会自动替换。若无法确认原应用，可手动使用 Paste Response。Raycast API 无法提供原选区的原子锁定，因此在替换完成前请保持原应用和选区不变。
+
+## 用量及费用
+
+每轮结束时显示模型、endpoint 主机、请求耗时、输入/输出/总 token 和可用的缓存命中 token。统计来自服务端 SSE `usage`，并非本地猜测；缺少 usage 时明确显示不可用。
+
+配置输入、输出单价后将根据已报告用量估算美元费用。若额外配置缓存输入单价且服务端报告缓存命中数，则按该价格估算；否则缓存 token 按普通输入价格计。**View Session Usage** 涵盖本会话内所有请求尝试，包括重试和重新生成，不会将缺失用量视为免费。实际账单可能包含动态价格、缓存折扣或其他规则，请以服务商为准。DeepSeek 的费率见 [官方定价](https://api-docs.deepseek.com/quick_start/pricing/)。
+
+## 隐私与数据
+
+- 不持久化用户消息、模型回复、推理内容、选中文字、会话历史或会话用量。关闭命令或 New Chat 就结束当前会话。
+- 只有模型配置、Prompt 模板和默认凭据绑定信息保存在 Raycast 的[加密本地数据库](https://developers.raycast.com/api-reference/storage)中；默认 Key 使用 Raycast 的密码 Preferences。
+- 仅向当前模型配置的 API endpoint 发送请求，不跟随 HTTP 重定向。失败或中断的答案和模型推理内容不进入后续上下文。
+- 暂不自动截断长对话，极长会话可能达到服务端上下文限制。没有持久会话历史命令。
+
+## 开发与测试
+
+```bash
+npm test           # 纯逻辑、模拟 SSE 和本地 HTTP 集成测试，无真实 API Key
+npm run typecheck  # TypeScript 类型检查
+npm run lint       # Raycast manifest、图标、ESLint 和 Prettier 校验
+npm run build      # 构建所有 9 个 Raycast 命令
+```
+
+架构：
+
+- `src/lib/model.ts`：模型配置、参数定义、迁移、价格估算和凭据编辑规则。
+- `src/lib/chat-api.ts`：OpenAI 兼容请求及类型化 SSE 事件。
+- `src/lib/chat-session.ts`：可独立测试的会话状态机、取消、重新生成、节流与统计。
+- `src/lib/settings.ts` / `workflow.ts`：版本化设置、模板及工作流启动计划（不依赖 Raycast）。
+- `src/lib/selection.ts` / `raycast-selection.ts`：可注入的选区操作接口及 Raycast 适配器。
+- `src/hooks/`：React 订阅、设置加载、会话与工作流状态连接。
+- `src/components/`：原生聊天、模型选择、配置与模板表单；入口文件只负责声明各命令。
+- `tests/`：协议、模型、设置、会话、选区、工作流及真实 loopback HTTP 测试。
+
+更多：[初版 DeepSeeker 对比调研](docs/raycast-deepseek-comparison.md)、[实现与优化记录](docs/implementation-review.md)。
