@@ -45,6 +45,7 @@ test("sessions retain completed context, isolate credentials, and apply template
   });
   assert.ok(original);
   assert.equal(original.status, "complete");
+  assert.ok(!JSON.stringify(snapshots).includes("Private reasoning"));
   assert.deepEqual(original.estimatedCost, {
     min: 0.00002,
     max: 0.00002,
@@ -191,6 +192,32 @@ test("cancellation preserves partial text and prevents overlapping requests or r
   assert.equal(session.getSnapshot().turns.length, 0);
   assert.equal(session.getSnapshot().stats.requests, 0);
   assert.equal(session.getSnapshot().lastRequest, undefined);
+});
+
+test("reasoning deltas publish only a thinking status and never retain reasoning text", async () => {
+  const session = new ChatSession(async function* () {
+    yield delta("", "Private thought one");
+    yield delta("", "Private thought two");
+    yield delta("Final answer");
+  });
+  const snapshots = [session.getSnapshot()];
+  const unsubscribe = session.subscribe(() =>
+    snapshots.push(session.getSnapshot()),
+  );
+  const completed = await session.send("Question", { profile: first });
+  unsubscribe();
+
+  assert.ok(
+    snapshots.some(
+      (snapshot) =>
+        snapshot.running &&
+        snapshot.turns[0]?.hasReasoning &&
+        !snapshot.turns[0].answer,
+    ),
+  );
+  assert.equal(completed?.answer, "Final answer");
+  assert.equal(completed?.hasReasoning, true);
+  assert.ok(!JSON.stringify({ snapshots, completed }).includes("Private thought"));
 });
 
 test("reasoning-only replies and failed attempts are not passed to later requests", async () => {

@@ -324,7 +324,7 @@ test("resends completed conversation turns in order, not failed turns or reasoni
     id: "1",
     question: "My name is Ada",
     answer: "Nice to meet you",
-    reasoning: "Private reasoning",
+    hasReasoning: true,
     status: "complete",
     model: "test-model",
   };

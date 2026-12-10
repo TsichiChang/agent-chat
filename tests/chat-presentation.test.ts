@@ -14,7 +14,7 @@ const turn: Turn = {
   question: "A long question that belongs in the navigation",
   context: "Selected source text",
   answer: "**The answer.**\n\n- A useful detail",
-  reasoning: "Private reasoning",
+  hasReasoning: true,
   status: "complete",
   model: "fixture-model",
   usage: { input: 12, output: 17, total: 29 },
@@ -34,12 +34,13 @@ test("streaming status distinguishes waiting, thinking and responding", () => {
     ...turn,
     status: "streaming" as const,
     answer: "",
-    reasoning: "",
+    hasReasoning: false,
   };
-  const thinking = { ...waiting, reasoning: "First, consider the question." };
+  const thinking = { ...waiting, hasReasoning: true };
   const answering = { ...thinking, answer: "Partial answer" };
   assert.match(answerMarkdown(waiting), /Waiting for response/);
-  assert.match(answerMarkdown(thinking), /Thinking….*\n\nFirst, consider/s);
+  assert.equal(answerMarkdown(thinking), "_Thinking…_");
+  assert.ok(conversationMarkdown([thinking]).endsWith("\n\n_Thinking…_"));
   assert.equal(rowStatus(thinking), "Thinking…");
   assert.equal(rowStatus(answering), "Generating…");
   assert.equal(answerMarkdown(answering), "Partial answer");

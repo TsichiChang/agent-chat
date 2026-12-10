@@ -58,7 +58,7 @@ const savedTurn: Turn = {
   question: "Summarize this",
   context: "Synthetic selected text",
   answer: "",
-  reasoning: "",
+  hasReasoning: false,
   status: "error",
   model: "fixture",
 };
