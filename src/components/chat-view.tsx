@@ -11,7 +11,10 @@ import {
   Toast,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { reloadBlockedProfile } from "../hooks/use-settings";
+import { ManageSettings } from "./settings-view";
 import { createHiddenReplyReminder } from "../lib/hidden-reply";
 import { useWorkflowSession } from "../hooks/use-workflow-session";
 import { useAccountBalance } from "../hooks/use-account-balance";
@@ -30,7 +33,12 @@ import {
   previewText,
   rowStatus,
 } from "../lib/chat-presentation";
-import { type Profile, modelId, DEFAULT_PROFILE_ID } from "../lib/model";
+import {
+  type Profile,
+  modelId,
+  DEFAULT_PROFILE_ID,
+  missingApiKey,
+} from "../lib/model";
 import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
 import { ModelPicker } from "./model-picker";
 import { ChatMetadata } from "./chat-metadata";
@@ -184,7 +192,7 @@ function MessageBrowser({
 }
 
 export function ChatView({
-  profiles,
+  profiles: initialProfiles,
   start = {},
   pushed = false,
 }: {
@@ -192,6 +200,7 @@ export function ChatView({
   start?: ChatStart;
   pushed?: boolean;
 }) {
+  const [profiles, setProfiles] = useState(initialProfiles);
   const {
     chat,
     intent,
@@ -268,6 +277,49 @@ export function ChatView({
       onAction={openExtensionPreferences}
     />
   );
+
+  const keyError = missingApiKey(profile);
+  if (keyError) {
+    const isDefault = profile.id === DEFAULT_PROFILE_ID;
+    return (
+      <Detail
+        navigationTitle={title}
+        markdown={`# API key needed\n\n${keyError} Nothing was sent to this model.\n\n${isDefault ? "Add the key in Extension Preferences" : "Edit this profile in Manage AI Settings"}, then return and choose **Reload Model Settings**. Your input stays in this session; reloading will not send it.`}
+        actions={
+          <ActionPanel>
+            {isDefault ? (
+              preferences
+            ) : (
+              <Action.Push
+                title="Manage AI Settings"
+                icon={Icon.Gear}
+                target={<ManageSettings />}
+              />
+            )}
+            <Action
+              title="Reload Model Settings"
+              icon={Icon.ArrowClockwise}
+              onAction={async () => {
+                try {
+                  const updated = await reloadBlockedProfile(profile);
+                  const error = missingApiKey(updated);
+                  if (error) throw new Error(error);
+                  setProfiles((current) =>
+                    current.map((p) => (p.id === updated.id ? updated : p)),
+                  );
+                } catch (error) {
+                  await showFailureToast(error, {
+                    title: "Could not reload model settings",
+                  });
+                }
+              }}
+            />
+            {profiles.length > 1 && modelPicker}
+          </ActionPanel>
+        }
+      />
+    );
+  }
 
   if (!latest && !locked) {
     return (

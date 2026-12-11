@@ -5,6 +5,7 @@ import { messageText, type Turn } from "../src/lib/conversation.ts";
 import {
   askSelectedStart,
   chatStart,
+  prepareChatStart,
   templateStart,
   requiresEndpointConfirmation,
   replacementAfterRegeneration,
@@ -15,6 +16,31 @@ import {
 test("launch queries auto-submit only when meaningful", () => {
   assert.deepEqual(chatStart("  ask this  "), { question: "ask this" });
   assert.deepEqual(chatStart("  "), { question: undefined });
+});
+
+test("a missing key preserves the launch input without queuing a send or a write-back", () => {
+  const profile = { endpoint: "https://api.deepseek.com/v1", model: "fixture" };
+  const target = { text: " Original selection\n", app: { path: "/editor" } };
+  const ask = prepareChatStart(askSelectedStart("Explain", target), profile);
+  assert.equal(ask.initialDraft, "Explain");
+  assert.equal(ask.context, target.text);
+  assert.equal(ask.question, undefined);
+  const replace = {
+    ...templateStart(BUILTIN_TEMPLATES[0], "English", target),
+    replaceTarget: target,
+  };
+  const blocked = prepareChatStart(replace, profile);
+  assert.equal(blocked.initialDraft, target.text);
+  assert.equal(blocked.instructions, replace.instructions);
+  assert.equal(blocked.question, undefined);
+  assert.equal(blocked.replaceTarget, undefined);
+  assert.equal(
+    prepareChatStart(replace, {
+      ...profile,
+      endpoint: "http://localhost:11434/v1",
+    }),
+    replace,
+  );
 });
 
 test("Ask Selected does not silently send a bare query when selection is missing", () => {

@@ -59,6 +59,34 @@ test("accepts API base URLs and full completions URLs", () => {
   assert.throws(() => completionURL("https://user:password@example.com"));
 });
 
+test("missing official API keys never send questions or selections to fetch", async () => {
+  let calls = 0;
+  const request: typeof fetch = async () => {
+    calls++;
+    throw new Error("Unexpected network call");
+  };
+  for (const endpoint of [
+    "https://api.deepseek.com/v1",
+    "https://api.openai.com/v1/chat/completions/",
+    "https://API.OPENAI.COM./v1",
+  ]) {
+    for (const apiKey of [undefined, "", "   "]) {
+      await assert.rejects(
+        collect(
+          streamChat(
+            { ...config, endpoint, apiKey },
+            [{ role: "user", content: "Question and private selection" }],
+            new AbortController().signal,
+            request,
+          ),
+        ),
+        /requires an API key/,
+      );
+    }
+  }
+  assert.equal(calls, 0);
+});
+
 test("sends an OpenAI request and parses fragmented UTF-8 SSE with reasoning", async () => {
   const bytes = encoder.encode(
     ": keep-alive\r\n\r\n" +
@@ -115,7 +143,7 @@ test("yields the first token before the HTTP stream finishes and supports anonym
     return response;
   };
   const stream = streamChat(
-    { ...config, apiKey: "" },
+    { ...config, endpoint: "http://localhost:11434/v1", apiKey: "" },
     messages,
     new AbortController().signal,
     request,
@@ -224,6 +252,7 @@ test("requests actual usage and reads the final usage-only event", async () => {
       {
         endpoint: "https://api.deepseek.com/v1",
         model: "deepseek-chat",
+        apiKey: "test-key",
         parameters: { temperature: 0, maxTokens: 256 },
         includeUsage: true,
       },

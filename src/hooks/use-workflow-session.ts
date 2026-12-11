@@ -2,18 +2,24 @@ import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "./use-chat";
-import { type Profile, DEFAULT_PROFILE_ID } from "../lib/model";
+import { type Profile, DEFAULT_PROFILE_ID, missingApiKey } from "../lib/model";
 import { raycastSelection } from "../lib/raycast-selection";
 import {
   type ChatStart,
   type ReplacementOutcome,
   requiresEndpointConfirmation,
   replacementAfterRegeneration,
+  prepareChatStart,
   reviewedTurn,
 } from "../lib/workflow";
 
-export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
+export function useWorkflowSession(profiles: Profile[], launch: ChatStart) {
   const chat = useChat();
+  const [profileId, setProfileId] = useState(
+    launch.profileId ?? DEFAULT_PROFILE_ID,
+  );
+  const profile = profiles.find((item) => item.id === profileId) ?? profiles[0];
+  const [start] = useState(() => prepareChatStart(launch, profile));
   const [intent, setIntent] = useState<
     Pick<ChatStart, "title" | "notice" | "instructions">
   >(() => ({
@@ -21,10 +27,6 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     notice: start.notice,
     instructions: start.instructions,
   }));
-  const [profileId, setProfileId] = useState(
-    start.profileId ?? DEFAULT_PROFILE_ID,
-  );
-  const profile = profiles.find((item) => item.id === profileId) ?? profiles[0];
   const [draft, setDraft] = useState(start.initialDraft ?? "");
   const [context, setContext] = useState(start.context);
   const [replacing, setReplacing] = useState(Boolean(start.replaceTarget));
@@ -152,7 +154,7 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     )
       return false;
     // Do not wait for React to apply setProfileId or for the response to finish before popping the picker.
-    void regenerateLatest(expectedId, next);
+    if (!missingApiKey(next)) void regenerateLatest(expectedId, next);
     return true;
   }
 

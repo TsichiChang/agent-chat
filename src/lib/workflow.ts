@@ -1,6 +1,6 @@
 import type { SelectionSnapshot } from "./selection.ts";
 import type { Turn } from "./conversation.ts";
-import { completionURL } from "./model.ts";
+import { type ChatConfig, completionURL, missingApiKey } from "./model.ts";
 import { type PromptTemplate, templateInstructions } from "./settings.ts";
 
 export type ReplacementOutcome = Readonly<
@@ -50,6 +50,23 @@ export type ChatStart = {
   replaceTarget?: SelectionSnapshot;
   previewTarget?: SelectionSnapshot;
 };
+
+/** A blocked launch becomes a draft, never a deferred send or paste. */
+export function prepareChatStart(
+  start: ChatStart,
+  profile: ChatConfig,
+): ChatStart {
+  if (!start.question || !missingApiKey(profile)) return start;
+  return {
+    ...start,
+    question: undefined,
+    initialDraft: start.question,
+    replaceTarget: undefined,
+    notice: start.replaceTarget
+      ? "Send to generate a result without replacing the original selection."
+      : start.notice,
+  };
+}
 
 /** Only the original text transformation (or its successful retry) may be applied. */
 export function reviewedTurn(
