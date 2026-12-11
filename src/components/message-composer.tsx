@@ -8,7 +8,10 @@ import {
   useNavigation,
   type Keyboard,
 } from "@raycast/api";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { previewText, rowStatus } from "../lib/chat-presentation";
+import type { Turn } from "../lib/conversation";
+import type { ReplacementOutcome } from "../lib/workflow";
 
 export const multilineShortcut: Keyboard.Shortcut = {
   modifiers: ["cmd", "shift"],
@@ -25,6 +28,8 @@ type ComposerProps = {
   onSubmit: (text: string) => boolean;
   initialMultiline?: boolean;
   extraActions?: ReactNode;
+  history?: readonly Turn[];
+  replacement?: ReplacementOutcome;
 };
 
 /** Native search input for quick messages, with an optional larger editor. */
@@ -38,6 +43,8 @@ export function MessageComposer({
   onSubmit,
   initialMultiline = false,
   extraActions,
+  history,
+  replacement,
 }: ComposerProps) {
   const [multiline, setMultiline] = useState(
     initialMultiline || /[\r\n]/.test(draft),
@@ -45,7 +52,8 @@ export function MessageComposer({
   const hasDraft = Boolean(draft.trim());
   const submit = (text: string) => (text.trim() ? onSubmit(text) : false);
 
-  if (multiline) {
+  if (multiline || history?.length) {
+    const Input = multiline ? Form.TextArea : Form.TextField;
     return (
       <Form
         navigationTitle={title}
@@ -58,28 +66,86 @@ export function MessageComposer({
                 if (!submit(values.message)) return false;
               }}
             />
-            {!/[\r\n]/.test(draft) && (
+            {multiline ? (
+              !/[\r\n]/.test(draft) && (
+                <Action
+                  title="Use Single-Line Input"
+                  icon={Icon.Text}
+                  onAction={() => setMultiline(false)}
+                />
+              )
+            ) : (
               <Action
-                title="Use Single-Line Input"
-                icon={Icon.Text}
-                onAction={() => setMultiline(false)}
+                title="Write Multiline Message"
+                icon={Icon.Pencil}
+                shortcut={multilineShortcut}
+                onAction={() => setMultiline(true)}
               />
             )}
             {extraActions}
           </ActionPanel>
         }
       >
-        <Form.TextArea
+        <Input
           id="message"
-          title="Message"
+          title={history?.length ? "Follow-up" : "Message"}
           value={draft}
           onChange={onDraftChange}
           placeholder={placeholder}
           autoFocus
         />
+        {history &&
+          [...history].reverse().map((turn) => {
+            const status = rowStatus(turn, replacement);
+            return (
+              <Fragment key={turn.id}>
+                <Form.Separator />
+                <Form.Description
+                  title="You"
+                  text={
+                    turn.instructions
+                      ? previewText(turn.question, 200)
+                      : turn.question
+                  }
+                />
+                <Form.Description
+                  title="AI"
+                  text={[
+                    turn.answer,
+                    status,
+                    turn.error,
+                    turn.regenerationNotice,
+                  ]
+                    .filter(Boolean)
+                    .join("\n\n")}
+                />
+              </Fragment>
+            );
+          })}
       </Form>
     );
   }
+
+  const actions = (
+    <ActionPanel>
+      {hasDraft && (
+        <Action
+          title="Send Message"
+          icon={Icon.ArrowRight}
+          onAction={() => {
+            submit(draft);
+          }}
+        />
+      )}
+      <Action
+        title={hasDraft ? "Edit Multiline Message" : "Write Multiline Message"}
+        icon={Icon.Pencil}
+        shortcut={multilineShortcut}
+        onAction={() => setMultiline(true)}
+      />
+      {extraActions}
+    </ActionPanel>
+  );
 
   return (
     <List
@@ -93,28 +159,7 @@ export function MessageComposer({
         icon={{ source: Icon.SpeechBubble, tintColor: Color.SecondaryText }}
         title={heading}
         description={description}
-        actions={
-          <ActionPanel>
-            {hasDraft && (
-              <Action
-                title="Send Message"
-                icon={Icon.ArrowRight}
-                onAction={() => {
-                  submit(draft);
-                }}
-              />
-            )}
-            <Action
-              title={
-                hasDraft ? "Edit Multiline Message" : "Write Multiline Message"
-              }
-              icon={Icon.Pencil}
-              shortcut={multilineShortcut}
-              onAction={() => setMultiline(true)}
-            />
-            {extraActions}
-          </ActionPanel>
-        }
+        actions={actions}
       />
     </List>
   );
@@ -126,7 +171,11 @@ export function FollowUpComposer({
   onDraftChange,
   onSubmit,
   multiline,
+  history,
+  replacement,
 }: {
+  history: readonly Turn[];
+  replacement?: ReplacementOutcome;
   initialText: string;
   onDraftChange: (text: string) => void;
   onSubmit: (text: string) => boolean;
@@ -151,6 +200,8 @@ export function FollowUpComposer({
         return true;
       }}
       initialMultiline={multiline}
+      history={history}
+      replacement={replacement}
     />
   );
 }

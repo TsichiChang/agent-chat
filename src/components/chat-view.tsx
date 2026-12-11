@@ -377,6 +377,8 @@ export function ChatView({
       icon={Icon.ArrowRight}
       target={
         <FollowUpComposer
+          history={chat.turns}
+          replacement={replacementOutcome}
           initialText={draft}
           onDraftChange={setDraft}
           onSubmit={submit}
@@ -482,6 +484,8 @@ export function ChatView({
                 shortcut={multilineShortcut}
                 target={
                   <FollowUpComposer
+                    history={chat.turns}
+                    replacement={replacementOutcome}
                     initialText={draft}
                     onDraftChange={setDraft}
                     onSubmit={submit}
