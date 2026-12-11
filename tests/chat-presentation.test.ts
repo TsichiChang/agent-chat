@@ -137,6 +137,23 @@ test("the conversation is a chronological reading surface with visually distinct
   assert.ok(!markdown.includes("fixture-model"));
 });
 
+test("the main window keeps earlier answers below a streaming follow-up", () => {
+  const latest: Turn = {
+    ...turn,
+    id: "next",
+    question: "Example?",
+    context: undefined,
+    answer: "```js\nlet x = 1;",
+    status: "streaming",
+  };
+  const turns = Object.freeze([turn, latest]);
+  const markdown = conversationMarkdown(turns, undefined, "newest-first");
+  assert.equal(
+    markdown,
+    `> **You** · Example?\n\n${latest.answer}\n\`\`\`\n\n&nbsp;\n\n${conversationMarkdown([turn])}`,
+  );
+});
+
 test("an interrupted code fence cannot swallow the next question or the stopped notice", () => {
   const stopped = {
     ...turn,

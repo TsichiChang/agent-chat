@@ -437,7 +437,7 @@ export function ChatView({
       }
       markdown={
         latest
-          ? conversationMarkdown([latest], replacementOutcome)
+          ? conversationMarkdown(chat.turns, replacementOutcome, "newest-first")
           : "_Preparing your request…_"
       }
       actions={
