@@ -5,7 +5,7 @@ A lightweight, keyboard-first AI chat window for Raycast. Bring your own model a
 ## Getting started
 
 1. Open Agent Chat in Raycast Settings and set your API endpoint, model ID, and API key if required.
-2. Launch **Chat with AI**, type a question, and press Return.
+2. Select **Chat with AI** in Raycast, fill in its required **Question** argument, and press Return to start the chat.
 3. Press Return again after the answer to ask a follow-up. The conversation stays in the same native window.
 4. Assign a global hotkey to Chat with AI for instant access from other applications.
 
@@ -18,7 +18,9 @@ Agent Chat works with OpenAI-compatible Chat Completions endpoints, including De
 | Ollama | `http://localhost:11434/v1` | A locally installed model |
 | Other compatible service | Your provider's base URL | Your provider's model ID |
 
-Obtain your API key from your provider and enter it in the password preference. Use trusted HTTPS endpoints for remote services. You can create additional profiles with separate endpoints, credentials, system prompts, and model parameters using **Manage AI Settings**.
+Obtain your API key from your provider and enter it in the password preference. Use trusted HTTPS endpoints for remote services. You can create additional profiles with separate endpoints, credentials, system prompts, and model parameters using **Manage AI Settings**. In **Add Model Profile**, choose a DeepSeek, OpenAI, or local Ollama preset, or enter a custom endpoint. Focus **Provider Models** to fetch the list from that endpoint, or enter a chat model ID manually.
+
+Use **Test Model Connection** in the profile or its editor to verify a short streaming reply from that model. This sends only a fixed test prompt and may incur a provider charge. Use **Command Defaults** to select a starting profile for each command. **Automatic** uses the template’s profile when set, otherwise the extension default; explicit command choices override both.
 
 ## Commands
 

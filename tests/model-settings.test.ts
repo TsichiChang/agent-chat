@@ -13,6 +13,8 @@ import {
 import {
   type Settings,
   credentialBinding,
+  commandProfileId,
+  workflowModes,
   decodeSettings,
   EMPTY_SETTINGS,
   removeProfile,
@@ -33,6 +35,42 @@ const profile: Profile = {
   model: "my-model",
   apiKey: "local-test-key",
 };
+
+test("command overrides are independent, persistent, and take precedence over template and extension defaults", () => {
+  const template = {
+    id: "translate",
+    name: "Translate",
+    prompt: "Translate.",
+    profileId: profile.id,
+  };
+  const legacy = {
+    ...EMPTY_SETTINGS,
+    profiles: [profile],
+    templates: [template],
+  };
+  for (const mode of workflowModes) {
+    const state = decodeSettings(
+      JSON.stringify({ ...legacy, commandModels: { [mode]: "default" } }),
+    );
+    assert.equal(commandProfileId(state, mode, template), "default");
+    assert.equal(commandProfileId(legacy, mode, template), profile.id);
+    assert.equal(commandProfileId(legacy, mode), "default");
+  }
+  const state = decodeSettings(
+    JSON.stringify({
+      ...legacy,
+      templates: [],
+      commandModels: { chat: profile.id },
+    }),
+  );
+  assert.equal(commandProfileId(state, "chat"), profile.id);
+  assert.equal(commandProfileId(state, "ask-selected"), "default");
+  assert.throws(() => removeProfile(state, profile.id), /Command Defaults/);
+  assert.throws(
+    () => decodeSettings(JSON.stringify({ ...state, profiles: [] })),
+    /missing profile/,
+  );
+});
 
 test("migrates retired DeepSeek models only on the official endpoint", () => {
   assert.equal(modelId(official), DEFAULT_MODEL);

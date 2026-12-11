@@ -8,6 +8,7 @@ import {
 import { test, type TestContext } from "node:test";
 import { type Message, streamChat } from "../src/lib/chat-api.ts";
 import { ChatSession } from "../src/lib/chat-session.ts";
+import { testModelConnection } from "../src/lib/model-connection.ts";
 
 async function listen(
   t: TestContext,
@@ -29,7 +30,46 @@ function event(data: object | "[DONE]") {
   return `data: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
 }
 
-// Both integrations use an ephemeral loopback fixture and invented bearer tokens.
+test(
+  "connection test exercises the configured chat route with only a synthetic prompt",
+  { timeout: 5000 },
+  async (t) => {
+    const endpoint = await listen(t, async (req, res) => {
+      assert.equal(req.url, "/v1/chat/completions");
+      assert.equal(req.headers.authorization, "Bearer fake");
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const payload = JSON.parse(body);
+      assert.deepEqual(payload.messages, [
+        { role: "user", content: "Reply only with OK." },
+      ]);
+      if (payload.model === "denied") {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      if (payload.model === "working")
+        res.write(event({ choices: [{ delta: { content: "OK" } }] }));
+      res.end(event("[DONE]"));
+    });
+    const probe = (model: string) =>
+      testModelConnection(
+        {
+          endpoint: `${endpoint}/v1`,
+          model,
+          apiKey: "fake",
+          systemPrompt: "private instructions",
+        },
+        new AbortController().signal,
+      );
+    assert.ok((await probe("working")) >= 0);
+    await assert.rejects(probe("denied"), /HTTP 403/);
+    await assert.rejects(probe("empty"), /no answer text/);
+  },
+);
+
+// These integrations use an ephemeral loopback fixture and invented bearer tokens.
 // No real provider, clipboard, or Raycast account is accessed.
 test(
   "real HTTP streaming carries multi-turn context and binds keys to switched endpoints",

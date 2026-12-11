@@ -48,15 +48,19 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 ### 多模型配置
 
 1. 搜索 **Manage AI Settings**。
-2. 选择 **Add Model Profile**，填写名称、URL、模型、独立 API Key、参数和价格。
+2. 选择 **Add Model Profile**，选用 DeepSeek、OpenAI、Ollama 本地预设，或自定义兼容服务。输入 API Key（若需要），移至 **Provider Models** 时自动向当前服务的 `/models` 获取列表，选取可用于聊天的模型。列表不可用时仍可手填 **Model ID**。设置参数和价格后保存。
 3. 在聊天窗口按 `⌘⇧M` 或选择 **Switch Model**，选中任意已保存配置。
 4. 已保存配置可以编辑或删除；如果有 Prompt 模板引用它，需先修改模板的模型配置。
+
+**测试模型连接**：在模型配置上按 `⌘K` 选择 **Test Model Connection**；新增或编辑配置时也能用当前表单测试，不必先保存。确认后只向目标服务发送一条固定短消息，不发送聊天记录、选区或自定义系统提示。测试按当前模型参数验证流式回答，可能产生少量服务商费用，不计入聊天会话统计。
+
+**按场景指定模型**：在 **Manage AI Settings → Command Defaults** 中，分别为 Chat with AI、Ask Selected Text、Summarize 等八个命令选择模型并保存。显式指定的模型优先；选 **Automatic** 时沿用模板的模型，模板未指定则使用扩展默认模型。会话中临时切换模型不会改写这些设置。
 
 每个配置独立绑定 endpoint 与凭据。编辑配置的 endpoint 时，旧 Key 不会被自动带到新地址；若默认 Preferences 的 endpoint 改变但 Key 未修改，则要求确认后才能发送。只要会话已有请求记录（包括首轮失败或停止），切换到不同 endpoint 都会提示保留的问题、选区及上下文可能被发送给新服务。远程 API 请使用可信 HTTPS 地址。
 
 ## 聊天与操作
 
-- 为 **Chat with AI** 分配一个全局快捷键，随时唤起空白聊天窗口。顶部直接输入问题，按 Enter 发送；也可以使用 Raycast 的 Question 启动参数。
+- 在 Raycast 搜索 **Chat with AI**，先在原生必填 **Question** 参数栏填写问题，按 Enter 发送并打开对话。也可以为该命令分配全局快捷键。
 - 所有问答按时间顺序呈现在单一阅读区域。提问使用带强调线的引用块，回答直接渲染 Markdown；轮次之间以额外留白而非横线分隔。模型推理期间仅显示 Thinking… 状态，不展示推理内容。
 - 回答完成后按 Enter 打开同一窗口内的追问输入页，再按 Enter 发送并返回对话流。由于 Raycast 原生 Detail 不支持内嵌输入框或程序化滚动，长对话可用 `⌘↓` 滚到最新消息，或直接查看最新回答。
 - 右侧原生信息栏集中显示最近请求的模型、输入/输出/总 token、预估费用、当前账户余额和会话累计统计，不再使用左侧轮次列表。各轮原文、缓存命中和其他详细信息仍可通过 Actions 查看。
