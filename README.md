@@ -153,4 +153,4 @@ npm run build      # 构建所有 9 个 Raycast 命令
 - `src/components/`：原生聊天、模型选择、配置与模板表单；入口文件只负责声明各命令。
 - `tests/`：协议、模型、设置、会话、选区、工作流及真实 loopback HTTP 测试。
 
-更多：[轻量化对话窗口设计与实机截图](docs/chat-design.md)、[初版 DeepSeeker 对比调研](docs/raycast-deepseek-comparison.md)、[实现与优化记录](docs/implementation-review.md)。
+更多：[产品定位决策：轻量 AI 入口](docs/adr/0001-lightweight-ai-entry.md)、[轻量化对话窗口设计与实机截图](docs/chat-design.md)、[初版 DeepSeeker 对比调研](docs/raycast-deepseek-comparison.md)、[实现与优化记录](docs/implementation-review.md)。
