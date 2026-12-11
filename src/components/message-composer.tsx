@@ -62,6 +62,7 @@ export function MessageComposer({
             <Action.SubmitForm
               title="Send Message"
               icon={Icon.ArrowRight}
+              shortcut={multiline ? undefined : { modifiers: [], key: "return" }}
               onSubmit={(values: { message: string }) => {
                 if (!submit(values.message)) return false;
               }}

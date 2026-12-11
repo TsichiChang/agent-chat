@@ -61,8 +61,8 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 ## 聊天与操作
 
 - 在 Raycast 搜索 **Chat with AI**，先在原生必填 **Question** 参数栏填写问题，按 Enter 发送并打开对话。也可以为该命令分配全局快捷键。
-- 所有问答按时间顺序呈现在单一阅读区域。提问使用带强调线的引用块，回答直接渲染 Markdown；轮次之间以额外留白而非横线分隔。模型推理期间仅显示 Thinking… 状态，不展示推理内容。
-- 回答完成后按 Enter 打开同一窗口内的追问输入页，再按 Enter 发送并返回对话流。由于 Raycast 原生 Detail 不支持内嵌输入框或程序化滚动，长对话可用 `⌘↓` 滚到最新消息，或直接查看最新回答。
+- 默认阅读区只显示当前一轮：上方是问题，下方实时渲染 Markdown 回答。模型推理期间仅显示 Thinking… 状态，不展示推理内容。
+- 回答完成后按 Enter 打开追问输入页，再按 Enter 发送。发送后直接看到新一轮，不必滚过旧消息。要回看历史，在 `⌘K` 中选择 **View Full Conversation**，即可按时间顺序阅读整段对话。
 - 右侧原生信息栏集中显示最近请求的模型、输入/输出/总 token、预估费用、当前账户余额和会话累计统计，不再使用左侧轮次列表。各轮原文、缓存命中和其他详细信息仍可通过 Actions 查看。
 
 | 操作 | 快捷键 / 说明 |
@@ -77,7 +77,8 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 | Retry with Another Model | 有其他模型配置时，在 `⌘K` 中选择，选中模型即重试最新一轮。跨 endpoint 需确认；只切换本次会话，不修改命令默认配置。 |
 | Switch Model | `⌘⇧M` |
 | New Chat | `⌘N`，保留模型，清空对话、工作流指令、选区和统计 |
-| Scroll to latest / View Latest Response | `⌘↓` 滚动到底部；`⌘⇧L` 单独查看最新回答 |
+| View Full Conversation | 有多轮问答时，按时间顺序查看完整 Markdown 会话 |
+| View Latest Response | `⌘⇧L` 单独查看最新回答 |
 | Browse Messages | 按需搜索本次会话中的任意一轮，复制或查看详情 |
 | View Original Message | 查看完整问题与选区 |
 | View Request Details / View Session Usage | 查看单次请求或全会话统计 |

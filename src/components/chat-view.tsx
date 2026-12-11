@@ -424,6 +424,7 @@ export function ChatView({
 
   return (
     <Detail
+      key={latest?.id}
       navigationTitle={title}
       isLoading={locked}
       metadata={
@@ -436,7 +437,7 @@ export function ChatView({
       }
       markdown={
         latest
-          ? conversationMarkdown(chat.turns, replacementOutcome)
+          ? conversationMarkdown([latest], replacementOutcome)
           : "_Preparing your request…_"
       }
       actions={
@@ -493,6 +494,18 @@ export function ChatView({
                   />
                 }
               />
+              {chat.turns.length > 1 && (
+                <Action.Push
+                  title="View Full Conversation"
+                  icon={Icon.SpeechBubble}
+                  target={
+                    <TextDetail
+                      title="Full Conversation"
+                      text={conversationMarkdown(chat.turns, replacementOutcome)}
+                    />
+                  }
+                />
+              )}
               {modelPicker}
               {reset}
               <Action.CopyToClipboard
