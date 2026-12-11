@@ -38,6 +38,7 @@ If no text is selected, enter text manually. Keep the original application and s
 | Shortcut | Action |
 | --- | --- |
 | Return | Send, stop generation, ask a follow-up, or retry, depending on the current state |
+| Control+Shift+H | Hide the window while generating; reopen Raycast to return to the conversation. Unavailable during automatic replacement. Exiting the command still stops the request. |
 | Cmd+Shift+E | Write a multiline message |
 | Cmd+Return | Send the multiline message |
 | Cmd+Option+C | Copy the latest answer |

@@ -71,6 +71,7 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 | Ask Follow-Up | 聊天回答完成后 Enter |
 | Write Multiline Message | `⌘⇧E`，多行输入后 `⌘↵` 发送 |
 | Stop Response | 生成期间 Enter，保留已显示的部分回复 |
+| Hide Raycast While Generating | 生成时按 `⌃⇧H` 暂时收起窗口，再用 Raycast 唤起快捷键返回。不是独立后台任务；退出命令仍会停止生成。自动替换原文时不提供此操作。 |
 | Copy Response | `⌘⌥C` 复制最新回答；首次文本处理结果也可直接按 Enter 复制 |
 | Regenerate Response / Retry Last Message | `⌘R` 重试最新一轮；最新失败或停止的请求也可直接按 Enter 重试 |
 | Switch Model | `⌘⇧M` |

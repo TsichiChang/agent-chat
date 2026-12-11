@@ -5,6 +5,8 @@ import {
   Icon,
   Keyboard,
   List,
+  PopToRootType,
+  closeMainWindow,
   openExtensionPreferences,
 } from "@raycast/api";
 import { useWorkflowSession } from "../hooks/use-workflow-session";
@@ -362,6 +364,16 @@ export function ChatView({
         <ActionPanel>
           <ActionPanel.Section>
             {primaryActions[primary]}
+            {chat.running && !replacing && (
+              <Action
+                title="Hide Raycast While Generating"
+                icon={Icon.Minimize}
+                shortcut={{ modifiers: ["ctrl", "shift"], key: "h" }}
+                onAction={() =>
+                  closeMainWindow({ popToRootType: PopToRootType.Suspended })
+                }
+              />
+            )}
             {!locked && primary !== "compose" && continueChat}
             {!replacing && primary !== "copy" && copy}
             {!locked && latest && <PasteResponse turn={latest} />}
