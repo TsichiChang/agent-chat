@@ -76,13 +76,26 @@ test("partial responses, regeneration notices and replacement outcomes remain vi
   );
 });
 
-test("Return continues a chat, uses text-action results, and handles active or interrupted requests", () => {
-  const state = { running: false, replacing: false, latest: turn };
-  assert.equal(conversationPrimaryAction(state), "compose");
+test("Return opens a follow-up after both a quick question and a selection task", () => {
+  const state = { running: false, replacing: false };
   assert.equal(
-    conversationPrimaryAction({ ...state, copyFirst: true }),
-    "copy",
+    conversationPrimaryAction({
+      ...state,
+      latest: { ...turn, context: undefined },
+    }),
+    "compose",
   );
+  assert.equal(
+    conversationPrimaryAction({
+      ...state,
+      latest: { ...turn, instructions: "Summarize the text." },
+    }),
+    "compose",
+  );
+});
+
+test("Return still stops, cancels replacement or retries an interrupted request", () => {
+  const state = { running: false, replacing: false, latest: turn };
   assert.equal(
     conversationPrimaryAction({
       ...state,
@@ -97,12 +110,9 @@ test("Return continues a chat, uses text-action results, and handles active or i
     }),
     "retry",
   );
+  assert.equal(conversationPrimaryAction({ ...state, running: true }), "stop");
   assert.equal(
-    conversationPrimaryAction({ ...state, running: true, copyFirst: true }),
-    "stop",
-  );
-  assert.equal(
-    conversationPrimaryAction({ ...state, replacing: true, copyFirst: true }),
+    conversationPrimaryAction({ ...state, replacing: true }),
     "cancelReplacement",
   );
 });

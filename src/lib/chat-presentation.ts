@@ -6,18 +6,15 @@ export function conversationPrimaryAction({
   running,
   replacing,
   latest,
-  copyFirst = false,
 }: {
   running: boolean;
   replacing: boolean;
   latest?: Turn;
-  copyFirst?: boolean;
-}): "stop" | "cancelReplacement" | "retry" | "copy" | "compose" {
+}): "stop" | "cancelReplacement" | "retry" | "compose" {
   if (running) return "stop";
   if (replacing) return "cancelReplacement";
   if (latest?.status === "error" || latest?.status === "stopped")
     return "retry";
-  if (copyFirst && latest?.answer) return "copy";
   return "compose";
 }
 

@@ -368,8 +368,6 @@ export function ChatView({
     running: chat.running,
     replacing,
     latest,
-    // One-shot text workflows are designed around using their result immediately.
-    copyFirst: Boolean(intent.instructions && chat.turns.length === 1),
   });
   const continueChat = (
     <Action.Push
@@ -418,7 +416,6 @@ export function ChatView({
       />
     ),
     retry,
-    copy,
     compose: continueChat,
   };
 
@@ -460,7 +457,7 @@ export function ChatView({
               />
             )}
             {!locked && primary !== "compose" && continueChat}
-            {!replacing && primary !== "copy" && copy}
+            {!replacing && copy}
             {!locked && latest && <PasteResponse turn={latest} />}
             {!locked && primary !== "retry" && retry}
             {!locked && latest && profiles.length > 1 && (

@@ -68,11 +68,11 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 | 操作 | 快捷键 / 说明 |
 | --- | --- |
 | Send Message | 输入页内 Enter |
-| Ask Follow-Up | 聊天回答完成后 Enter |
+| Ask Follow-Up | 快问和选区任务（包括 Summarize）回答完成后，均按 Enter 追问 |
 | Write Multiline Message | `⌘⇧E`，多行输入后 `⌘↵` 发送 |
 | Stop Response | 生成期间 Enter，保留已显示的部分回复 |
 | Hide Raycast While Generating | 生成时按 `⌃⇧H` 暂时收起窗口，成功或失败会显示不含正文的状态提醒；再次唤起 Raycast 可回到原会话。不是独立后台任务；退出命令仍会停止生成。自动替换原文时不提供此操作。 |
-| Copy Response | `⌘⌥C` 复制最新回答；首次文本处理结果也可直接按 Enter 复制 |
+| Copy Response | `⌘⌥C` 复制最新回答 |
 | Regenerate Response / Retry Last Message | `⌘R` 重试最新一轮；最新失败或停止的请求也可直接按 Enter 重试 |
 | Retry with Another Model | 有其他模型配置时，在 `⌘K` 中选择，选中模型即重试最新一轮。跨 endpoint 需确认；只切换本次会话，不修改命令默认配置。 |
 | Switch Model | `⌘⇧M` |
