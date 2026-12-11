@@ -8,6 +8,7 @@ import {
   templateStart,
   requiresEndpointConfirmation,
   replacementAfterRegeneration,
+  reviewedTurn,
   type ReplacementOutcome,
 } from "../src/lib/workflow.ts";
 
@@ -62,6 +63,23 @@ const savedTurn: Turn = {
   status: "error",
   model: "fixture",
 };
+
+test("preview applies only to the full original transformation with a known editing target", () => {
+  const target = { text: savedTurn.question, app: { path: "/fixture/editor" } };
+  const done = {
+    ...savedTurn,
+    status: "complete" as const,
+    answer: "Changed.",
+  };
+  assert.equal(reviewedTurn(target, [done]), done);
+  for (const status of ["stopped", "streaming", "error"] as const)
+    assert.equal(reviewedTurn(target, [{ ...done, status }]), undefined);
+  assert.equal(reviewedTurn(target, [done, done]), undefined);
+  assert.equal(reviewedTurn(target, []), undefined);
+  assert.equal(reviewedTurn(undefined, [done]), undefined);
+  assert.equal(reviewedTurn({ text: target.text }, [done]), undefined);
+  assert.equal(reviewedTurn({ ...target, text: "other" }, [done]), undefined);
+});
 
 test("switching endpoints requires consent even when the first request failed or stopped", () => {
   const from = "https://first.example/v1";

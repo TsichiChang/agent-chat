@@ -71,9 +71,10 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 | Ask Follow-Up | 聊天回答完成后 Enter |
 | Write Multiline Message | `⌘⇧E`，多行输入后 `⌘↵` 发送 |
 | Stop Response | 生成期间 Enter，保留已显示的部分回复 |
-| Hide Raycast While Generating | 生成时按 `⌃⇧H` 暂时收起窗口，再用 Raycast 唤起快捷键返回。不是独立后台任务；退出命令仍会停止生成。自动替换原文时不提供此操作。 |
+| Hide Raycast While Generating | 生成时按 `⌃⇧H` 暂时收起窗口，成功或失败会显示不含正文的状态提醒；再次唤起 Raycast 可回到原会话。不是独立后台任务；退出命令仍会停止生成。自动替换原文时不提供此操作。 |
 | Copy Response | `⌘⌥C` 复制最新回答；首次文本处理结果也可直接按 Enter 复制 |
 | Regenerate Response / Retry Last Message | `⌘R` 重试最新一轮；最新失败或停止的请求也可直接按 Enter 重试 |
+| Retry with Another Model | 有其他模型配置时，在 `⌘K` 中选择，选中模型即重试最新一轮。跨 endpoint 需确认；只切换本次会话，不修改命令默认配置。 |
 | Switch Model | `⌘⇧M` |
 | New Chat | `⌘N`，保留模型，清空对话、工作流指令、选区和统计 |
 | Scroll to latest / View Latest Response | `⌘↓` 滚动到底部；`⌘⇧L` 单独查看最新回答 |
@@ -106,6 +107,10 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 ### Prompt 模板
 
 在 **Manage AI Settings** 的 Prompt Templates 中，可编辑或恢复内置模板、新建任意数量的自定义模板、指定每个模板使用的模型配置。用 `{{language}}` 引用翻译目标语言。模板提示作为系统消息，实际选中文字作为用户消息，保持文本完整；模板只用于新会话的首次成功处理及其重试，之后可正常追问。重新生成某轮保留该轮原先的工作流提示。
+
+### 预览后手动写回
+
+用 **Rewrite** 或 **Fix Writing** 处理原应用的选区后，打开 `⌘K → Preview Changes` 对照完整原文和修改结果。仅当你在预览页选择 **Replace Original Selection** 时才尝试写回，写回前会再次核对应用与选区。不确定时可以返回或只复制结果。手动输入、未完成的结果、追问和无法识别原应用的选区不会提供此操作。
 
 ### 自动替换
 

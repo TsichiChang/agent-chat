@@ -157,6 +157,8 @@ export function WorkflowEntry({
       start={{
         ...templateStart(template, language ?? store.language, selection),
         profileId: commandProfileId(store.settings, mode, template),
+        previewTarget:
+          mode === "rewrite" || mode === "fix-writing" ? selection : undefined,
       }}
     />
   );

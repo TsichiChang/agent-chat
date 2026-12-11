@@ -48,7 +48,23 @@ export type ChatStart = {
   instructions?: string;
   profileId?: string;
   replaceTarget?: SelectionSnapshot;
+  previewTarget?: SelectionSnapshot;
 };
+
+/** Only the original text transformation (or its successful retry) may be applied. */
+export function reviewedTurn(
+  target: SelectionSnapshot | undefined,
+  turns: readonly Turn[],
+) {
+  const turn = turns[0];
+  return target?.app &&
+    turns.length === 1 &&
+    turn.status === "complete" &&
+    turn.question === target.text &&
+    turn.answer.trim()
+    ? turn
+    : undefined;
+}
 
 export function chatStart(query?: string): ChatStart {
   return { question: query?.trim() || undefined };

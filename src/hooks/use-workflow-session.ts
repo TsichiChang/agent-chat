@@ -9,6 +9,7 @@ import {
   type ReplacementOutcome,
   requiresEndpointConfirmation,
   replacementAfterRegeneration,
+  reviewedTurn,
 } from "../lib/workflow";
 
 export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
@@ -29,6 +30,8 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
   const [replacing, setReplacing] = useState(Boolean(start.replaceTarget));
   const [replacementOutcome, setReplacementOutcome] =
     useState<ReplacementOutcome>();
+  const previewTarget = useRef(start.previewTarget);
+  const applying = useRef(false);
   const started = useRef(false);
   const alive = useRef(true);
   const cancelReplacement = useRef(false);
@@ -137,13 +140,28 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
       });
       if (!confirmed) return false;
     }
+    if (!alive.current || session.getSnapshot().running) return false;
     setProfileId(next.id);
     return true;
   }
 
-  async function regenerateLatest(expectedId: string) {
+  async function retryWithModel(expectedId: string, next: Profile) {
+    if (
+      session.getSnapshot().turns.at(-1)?.id !== expectedId ||
+      !(await selectProfile(next))
+    )
+      return false;
+    // Do not wait for React to apply setProfileId or for the response to finish before popping the picker.
+    void regenerateLatest(expectedId, next);
+    return true;
+  }
+
+  async function regenerateLatest(
+    expectedId: string,
+    requestProfile = profile,
+  ) {
     if (locked) return;
-    const result = await session.regenerateLast(expectedId, profile);
+    const result = await session.regenerateLast(expectedId, requestProfile);
     if (result && alive.current) {
       const visibleId = session.getSnapshot().turns.at(-1)?.id;
       setReplacementOutcome((previous) =>
@@ -152,9 +170,45 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     }
   }
 
+  async function applyPreview(expectedId: string, previewOpen: () => boolean) {
+    const target = previewTarget.current;
+    const isCurrent = () =>
+      previewOpen() &&
+      alive.current &&
+      !session.getSnapshot().running &&
+      reviewedTurn(previewTarget.current, session.getSnapshot().turns)?.id ===
+        expectedId;
+    if (!target || applying.current || !isCurrent()) return false;
+    applying.current = true;
+    const turn = session.getSnapshot().turns[0];
+    try {
+      await raycastSelection.replace(target, turn.answer, isCurrent);
+      previewTarget.current = undefined;
+      if (alive.current)
+        setReplacementOutcome({ turnId: expectedId, status: "replaced" });
+      return true;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (alive.current) {
+        setReplacementOutcome({
+          turnId: expectedId,
+          status: "not-replaced",
+          reason,
+        });
+        await showFailureToast(error, {
+          title: "Original selection not replaced",
+        });
+      }
+      return false;
+    } finally {
+      applying.current = false;
+    }
+  }
+
   function newChat() {
     if (locked || !session.reset()) return;
     started.current = true;
+    previewTarget.current = undefined;
     setIntent({});
     setDraft("");
     setContext(undefined);
@@ -165,6 +219,8 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     chat,
     intent,
     replacementOutcome,
+    preview: reviewedTurn(previewTarget.current, chat.turns),
+    applyPreview,
     profile,
     draft,
     setDraft,
@@ -173,6 +229,7 @@ export function useWorkflowSession(profiles: Profile[], start: ChatStart) {
     locked,
     sendText,
     regenerateLatest,
+    retryWithModel,
     selectProfile,
     newChat,
     cancelAutomaticReplacement: () => {

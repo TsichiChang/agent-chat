@@ -7,8 +7,12 @@ import {
   List,
   PopToRootType,
   closeMainWindow,
+  showToast,
+  Toast,
   openExtensionPreferences,
 } from "@raycast/api";
+import { useEffect, useMemo } from "react";
+import { createHiddenReplyReminder } from "../lib/hidden-reply";
 import { useWorkflowSession } from "../hooks/use-workflow-session";
 import { useAccountBalance } from "../hooks/use-account-balance";
 import {
@@ -30,6 +34,7 @@ import { type Profile, modelId, DEFAULT_PROFILE_ID } from "../lib/model";
 import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
 import { ModelPicker } from "./model-picker";
 import { ChatMetadata } from "./chat-metadata";
+import { ChangePreview } from "./change-preview";
 import {
   FollowUpComposer,
   MessageComposer,
@@ -191,6 +196,8 @@ export function ChatView({
     chat,
     intent,
     replacementOutcome,
+    preview,
+    applyPreview,
     profile,
     draft,
     setDraft,
@@ -199,11 +206,29 @@ export function ChatView({
     locked,
     sendText,
     regenerateLatest,
+    retryWithModel,
     selectProfile,
     newChat,
     cancelAutomaticReplacement,
   } = useWorkflowSession(profiles, start);
 
+  const reminder = useMemo(
+    () =>
+      createHiddenReplyReminder(
+        chat.session,
+        () => closeMainWindow({ popToRootType: PopToRootType.Suspended }),
+        async (status) => {
+          await showToast(
+            status === "complete" ? Toast.Style.Success : Toast.Style.Failure,
+            status === "complete"
+              ? "Agent Chat: reply ready"
+              : "Agent Chat: request failed",
+          );
+        },
+      ),
+    [chat.session],
+  );
+  useEffect(() => reminder.cancel, [reminder]);
   const latest = chat.turns.at(-1);
   const balance = useAccountBalance(
     profile,
@@ -364,20 +389,38 @@ export function ChatView({
         <ActionPanel>
           <ActionPanel.Section>
             {primaryActions[primary]}
+            {!locked && preview && (
+              <Action.Push
+                title="Preview Changes"
+                icon={Icon.Eye}
+                target={<ChangePreview turn={preview} apply={applyPreview} />}
+              />
+            )}
             {chat.running && !replacing && (
               <Action
                 title="Hide Raycast While Generating"
                 icon={Icon.Minimize}
                 shortcut={{ modifiers: ["ctrl", "shift"], key: "h" }}
-                onAction={() =>
-                  closeMainWindow({ popToRootType: PopToRootType.Suspended })
-                }
+                onAction={reminder.hide}
               />
             )}
             {!locked && primary !== "compose" && continueChat}
             {!replacing && primary !== "copy" && copy}
             {!locked && latest && <PasteResponse turn={latest} />}
             {!locked && primary !== "retry" && retry}
+            {!locked && latest && profiles.length > 1 && (
+              <Action.Push
+                title="Retry with Another Model"
+                icon={Icon.ArrowClockwise}
+                target={
+                  <ModelPicker
+                    retry
+                    profiles={profiles.filter((p) => p.id !== profile.id)}
+                    onSelect={(next) => retryWithModel(latest.id, next)}
+                  />
+                }
+              />
+            )}
           </ActionPanel.Section>
           {!locked && (
             <ActionPanel.Section title="Conversation">

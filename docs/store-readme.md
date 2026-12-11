@@ -31,6 +31,8 @@ Use **Test Model Connection** in the profile or its editor to verify a short str
 - **Replace Selected Text:** Generate a result and replace the original selection only after confirmation and revalidation.
 - **Manage AI Settings:** Manage model profiles and prompt templates.
 
+For Rewrite and Fix Writing, choose **Preview Changes** after the first result to compare the original and revised text. **Replace Original Selection** checks the original app and selection again before writing; opening the preview alone changes nothing. With more than one model profile, choose **Retry with Another Model** to regenerate the latest turn without changing command defaults.
+
 If no text is selected, enter text manually. Keep the original application and selection unchanged during automatic replacement. Retrying or regenerating a replacement result does not automatically paste again: use Paste Response manually or start a new Replace Selected Text command.
 
 ## Keyboard shortcuts
@@ -38,7 +40,7 @@ If no text is selected, enter text manually. Keep the original application and s
 | Shortcut | Action |
 | --- | --- |
 | Return | Send, stop generation, ask a follow-up, or retry, depending on the current state |
-| Control+Shift+H | Hide the window while generating; reopen Raycast to return to the conversation. Unavailable during automatic replacement. Exiting the command still stops the request. |
+| Control+Shift+H | Hide the window while generating and receive a content-free success or failure reminder; reopen Raycast to return to the conversation. Unavailable during automatic replacement. Exiting the command still stops the request. |
 | Cmd+Shift+E | Write a multiline message |
 | Cmd+Return | Send the multiline message |
 | Cmd+Option+C | Copy the latest answer |
