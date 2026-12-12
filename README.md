@@ -11,37 +11,22 @@ npm ci
 npm run dev
 ```
 
-Raycast 会加载扩展，并在代码修改时自动重新编译。在 Raycast 搜索 **Chat with AI**，打开 Extensions Preferences 配置默认模型。你也可以直接搜索 **Manage AI Settings** 来创建更多模型配置和 Prompt 模板。
+Raycast 会加载扩展，并在代码修改时自动重新编译。在 **Raycast Settings → Extensions → Agent Chat** 选择 Provider 并填写所需的 API Key。已有多个模型配置时，在 **Manage AI Settings → Default Provider** 选择常用的那一个。
 
 从旧版 DeepSeek Chat 升级时，扩展 ID 已改为 `agent-chat`。Raycast 会将其视为新的扩展；请重新配置模型和快捷键。旧版的配置不会被自动删除。
 
 ## 模型配置
 
-默认模型由 Raycast Settings → Extensions → Agent Chat 管理：
+在扩展偏好中选择 **Provider**。内置预设会填好请求地址和模型，**Model ID** 可以覆盖预设。首次安装时 **Automatic** 使用 DeepSeek，升级时会沿用原有的 endpoint 和模型。
 
-| 参数                                | 说明                                                                           |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| API Endpoint                        | OpenAI 兼容 API 的 base URL，或完整的 `/chat/completions` URL                  |
-| API Key                             | Bearer token；本地无鉴权服务可留空，使用 Raycast 密码输入类型                  |
-| Model ID                            | 服务端实际接受的模型 ID，默认 `deepseek-flash`                                 |
-| System Prompt                       | 可选系统提示词                                                                 |
-| Translation Language                | 翻译目标语言，默认 English                                                     |
-| Temperature / Top P                 | 可选采样参数，留空使用服务端默认值                                             |
-| Max Tokens / Max Completion Tokens  | 可选输出限制，根据提供商选其中一个，不可同时填写                               |
-| Frequency / Presence Penalty        | 可选频率与出现惩罚                                                             |
-| DeepSeek Thinking                   | 启用、禁用或采用提供商默认思考模式；仅对 DeepSeek 官方 endpoint 发送该专用字段 |
-| Token Usage                         | 请求服务端返回实际 token 用量；默认开启，不兼容 `stream_options` 的服务可关闭  |
-| Input / Cached Input / Output Price | 可选 USD / 每百万 token 的价格，用于费用估算                                   |
+| Provider | 请求地址 | 模型与凭据 |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | 默认 `deepseek-flash`，需要 DeepSeek API Key |
+| OpenAI | `https://api.openai.com/v1` | 默认 `gpt-4o-mini`，需要 OpenAI API Key |
+| Ollama (Local) | `http://localhost:11434/v1` | 默认 `llama3.2`，可改为本机已安装的模型，通常可留空 Key |
+| Custom | 在 **Custom API Endpoint** 填写 base URL 或完整的 `/chat/completions` URL | 填写服务端的 Model ID，按需填写 Key |
 
-配置示例（模型名称以服务端支持的为准）：
-
-| 服务           | API Endpoint                     | Model ID          |
-| -------------- | -------------------------------- | ----------------- |
-| DeepSeek       | `https://api.deepseek.com/v1`    | `deepseek-flash`  |
-| DeepSeek Pro   | `https://api.deepseek.com/v1`    | `deepseek-v4-pro` |
-| OpenAI         | `https://api.openai.com/v1`      | 你的模型 ID       |
-| Ollama（本地） | `http://localhost:11434/v1`      | 已下载的模型名称  |
-| 自定义代理     | `https://your-server.example/v1` | 代理支持的模型 ID |
+**System Prompt** 和 **Translation Language** 在扩展偏好中设置。要调整采样参数、输出上限、DeepSeek 思考模式、用量开关或价格，打开 **Manage AI Settings**，选中 **Extension Preferences** 对应的模型，按 `⌘K` 选择 **Edit Model Options**。编辑其他模型时也能从 `⌘K` 打开同一表单。升级时会导入 Raycast 仍提供的旧高级设置，缺失的值可在这里补填。
 
 DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置会自动映射为 `deepseek-flash`，并在未显式配置思考模式时保留旧模型的非思考/思考意图；自定义代理上的同名模型不会被改写。参考 [DeepSeek 官方公告](https://api-docs.deepseek.com/zh-cn/news/news260424/)。
 
@@ -49,12 +34,12 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 
 1. 搜索 **Manage AI Settings**。
 2. 选择 **Add Model Profile**，选用 DeepSeek、OpenAI、Ollama 本地预设，或自定义兼容服务。输入 API Key（若需要），移至 **Provider Models** 时自动向当前服务的 `/models` 获取列表，选取可用于聊天的模型。列表不可用时仍可手填 **Model ID**。设置参数和价格后保存。
-3. 在聊天窗口按 `⌘⇧M` 或选择 **Switch Model**，选中任意已保存配置。
-4. 已保存配置可以编辑或删除；如果有 Prompt 模板引用它，需先修改模板的模型配置。
+3. 在 **Default Provider** 选择刚保存的配置。下次快问和选区任务会使用它的模型、地址和凭据。
+4. 在聊天窗口按 `⌘⇧M` 临时切换本次会话使用的模型。删除配置前，需先解除默认 provider、命令或模板对它的引用。
 
 **测试模型连接**：在模型配置上按 `⌘K` 选择 **Test Model Connection**；新增或编辑配置时也能用当前表单测试，不必先保存。确认后只向目标服务发送一条固定短消息，不发送聊天记录、选区或自定义系统提示。测试按当前模型参数验证流式回答，可能产生少量服务商费用，不计入聊天会话统计。
 
-**按场景指定模型**：在 **Manage AI Settings → Command Defaults** 中，分别为 Chat with AI、Ask Selected Text、Summarize 等八个命令选择模型并保存。显式指定的模型优先；选 **Automatic** 时沿用模板的模型，模板未指定则使用扩展默认模型。会话中临时切换模型不会改写这些设置。
+在 **Manage AI Settings → Command Defaults** 中可为单个命令指定模型。命令设置优先，其次是模板指定的模型，其余使用 **Default Provider**。
 
 每个配置独立绑定 endpoint 与凭据。编辑配置的 endpoint 时，旧 Key 不会被自动带到新地址；若默认 Preferences 的 endpoint 改变但 Key 未修改，则要求确认后才能发送。只要会话已有请求记录（包括首轮失败或停止），切换到不同 endpoint 都会提示保留的问题、选区及上下文可能被发送给新服务。远程 API 请使用可信 HTTPS 地址。
 
@@ -129,7 +114,7 @@ DeepSeek 官方 endpoint 上的旧 `deepseek-chat` / `deepseek-reasoner` 配置�
 ## 隐私与数据
 
 - 不持久化用户消息、模型回复、选中文字、会话历史或会话用量。服务端单独返回的推理文本在接收后丢弃，仅保留思考状态。关闭命令或 New Chat 就结束当前会话。通过复制操作获取的回答、原文及会话文本标记为 `concealed`，避免进入 Raycast Clipboard History。
-- 只有模型配置、Prompt 模板和默认凭据绑定信息保存在 Raycast 的[加密本地数据库](https://developers.raycast.com/api-reference/storage)中；默认 Key 使用 Raycast 的密码 Preferences。
+- 模型配置、默认 provider、命令覆盖、Prompt 模板及凭据绑定信息保存在 Raycast 的加密本地数据库中。扩展偏好里的 Key 由 Raycast 的密码字段管理，额外模型的 Key 随各自配置保存。[Raycast Storage 文档](https://developers.raycast.com/api-reference/storage)
 - 对话仅发送至当前配置的 API endpoint。仅对 DeepSeek 官方配置额外请求 `https://api.deepseek.com/user/balance`，不附带聊天内容，也不将代理凭据发送至 DeepSeek。两个接口均不跟随 HTTP 重定向。失败或中断的答案和模型推理内容不进入后续上下文。
 - 暂不自动截断长对话，极长会话可能达到服务端上下文限制。没有持久会话历史命令。
 

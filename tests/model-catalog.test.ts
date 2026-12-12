@@ -1,9 +1,81 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   fetchModelCatalog,
+  providerConnection,
   providerPresets,
 } from "../src/lib/model-catalog.ts";
+
+const legacy = {
+  endpoint: "https://proxy.example/v1/chat/completions",
+  model: "my-model",
+};
+
+test("Automatic keeps existing connection preferences and starts a new installation on DeepSeek", () => {
+  assert.deepEqual(providerConnection({}), {
+    name: "DeepSeek",
+    endpoint: "https://api.deepseek.com/v1",
+    model: "deepseek-flash",
+  });
+  assert.deepEqual(providerConnection(legacy), { name: "Custom", ...legacy });
+  assert.equal(
+    providerConnection({ endpoint: legacy.endpoint }).model,
+    "deepseek-flash",
+  );
+});
+
+test("the Raycast provider choices resolve to the same presets as the profile editor", () => {
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const preference = manifest.preferences.find(
+    (item: { name: string }) => item.name === "provider",
+  );
+  assert.equal(preference.default, "automatic");
+  assert.deepEqual(
+    preference.data.map((item: { value: string }) => item.value),
+    ["automatic", ...providerPresets.map((preset) => preset.id), "custom"],
+  );
+  for (const { id, ...connection } of providerPresets) {
+    assert.deepEqual(
+      providerConnection({
+        provider: id,
+        endpoint: legacy.endpoint,
+        model: "  ",
+      }),
+      connection,
+    );
+    assert.equal(
+      providerConnection({ provider: id, model: " custom-model " }).model,
+      "custom-model",
+    );
+  }
+});
+
+test("Custom requires an explicit destination and model", () => {
+  assert.deepEqual(providerConnection({ provider: "custom", ...legacy }), {
+    name: "Custom",
+    ...legacy,
+  });
+  assert.throws(
+    () => providerConnection({ provider: "custom", model: legacy.model }),
+    /Custom API Endpoint/,
+  );
+  assert.throws(
+    () => providerConnection({ provider: "custom", endpoint: legacy.endpoint }),
+    /Model ID/,
+  );
+  assert.throws(
+    () =>
+      providerConnection({
+        provider: "custom",
+        endpoint: "invalid",
+        model: legacy.model,
+      }),
+    /valid HTTP/,
+  );
+});
 
 for (const input of [
   ...providerPresets.map((p) => p.endpoint),

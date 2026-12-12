@@ -4,6 +4,7 @@ import {
   type ChatConfig,
   type Profile,
   DEFAULT_MODEL,
+  PREFERENCES_PROFILE_ID,
   editedApiKey,
   estimateCost,
   modelId,
@@ -19,6 +20,7 @@ import {
   EMPTY_SETTINGS,
   removeProfile,
   credentialBindingAction,
+  resolvePreferences,
   resolveTemplates,
   templateInstructions,
   upsert,
@@ -70,6 +72,110 @@ test("command overrides are independent, persistent, and take precedence over te
     () => decodeSettings(JSON.stringify({ ...state, profiles: [] })),
     /missing profile/,
   );
+});
+
+test("a saved default provider starts every command and can be changed back to Extension Preferences", () => {
+  const settings = decodeSettings(
+    JSON.stringify({
+      ...EMPTY_SETTINGS,
+      profiles: [profile],
+      defaultProfileId: profile.id,
+    }),
+  );
+  const pinned = {
+    id: "translate",
+    name: "Translate",
+    prompt: "Translate.",
+    profileId: PREFERENCES_PROFILE_ID,
+  };
+  for (const mode of workflowModes) {
+    assert.equal(commandProfileId(settings, mode), profile.id);
+    assert.equal(
+      commandProfileId(settings, mode, pinned),
+      PREFERENCES_PROFILE_ID,
+    );
+    assert.equal(
+      commandProfileId(
+        { ...settings, commandModels: { [mode]: profile.id } },
+        mode,
+        pinned,
+      ),
+      profile.id,
+    );
+  }
+  assert.throws(() => removeProfile(settings, profile.id), /Default Provider/);
+  assert.throws(
+    () => decodeSettings(JSON.stringify({ ...settings, profiles: [] })),
+    /default provider.*missing profile/,
+  );
+  const restored = decodeSettings(
+    JSON.stringify({ ...settings, defaultProfileId: PREFERENCES_PROFILE_ID }),
+  );
+  assert.equal(commandProfileId(restored, "chat"), PREFERENCES_PROFILE_ID);
+  assert.deepEqual(removeProfile(restored, profile.id).profiles, []);
+});
+
+test("advanced native options survive a settings round trip and can be edited independently of the key", () => {
+  assert.equal(resolvePreferences(EMPTY_SETTINGS, {}).settings, EMPTY_SETTINGS);
+  const legacy = resolvePreferences(EMPTY_SETTINGS, {
+    ...official,
+    apiKey: "test-only",
+    temperature: "0",
+    inputPrice: "0",
+    includeUsage: false,
+  });
+  const stored = JSON.stringify(legacy.settings);
+  assert.ok(!stored.includes("test-only"));
+  const restored = decodeSettings(stored);
+  const native = resolvePreferences(restored, official).preferenceProfile!;
+  assert.equal(native.parameters?.temperature, 0);
+  assert.equal(native.pricing?.inputPerMillion, 0);
+  assert.equal(native.includeUsage, false);
+  const edited = resolvePreferences(
+    { ...restored, preferenceOptions: parseOptions({ includeUsage: true }) },
+    { ...official, temperature: "0" },
+  );
+  assert.equal(edited.preferenceProfile?.parameters?.temperature, undefined);
+  assert.equal(edited.preferenceProfile?.includeUsage, true);
+  assert.throws(
+    () =>
+      decodeSettings(
+        JSON.stringify({
+          ...restored,
+          preferenceOptions: { pricing: { outputPerMillion: -1 } },
+        }),
+      ),
+    /prices/,
+  );
+});
+
+test("changing the preferences provider with the same key blocks only that destination", () => {
+  const saved = {
+    ...EMPTY_SETTINGS,
+    profiles: [profile],
+    defaultProfileId: profile.id,
+  };
+  const original = resolvePreferences(saved, {
+    provider: "deepseek",
+    apiKey: "test-key",
+  });
+  const switched = resolvePreferences(original.settings, {
+    provider: "openai",
+    apiKey: "test-key",
+  });
+  assert.equal(switched.credentialWarning, true);
+  assert.deepEqual(switched.profiles, [profile]);
+  assert.equal(commandProfileId(switched.settings, "chat"), profile.id);
+  const newKey = resolvePreferences(switched.settings, {
+    provider: "openai",
+    apiKey: "other-key",
+  });
+  assert.equal(newKey.credentialWarning, false);
+  assert.equal(newKey.profiles[0].endpoint, "https://api.openai.com/v1");
+  assert.equal(newKey.profiles[0].apiKey, "other-key");
+  const incomplete = resolvePreferences(saved, { provider: "custom" });
+  assert.match(incomplete.preferenceError!, /Custom API Endpoint/);
+  assert.deepEqual(incomplete.profiles, [profile]);
 });
 
 test("migrates retired DeepSeek models only on the official endpoint", () => {
