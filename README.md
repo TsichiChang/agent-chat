@@ -10,23 +10,27 @@
 
 ### 方式一：一键安装 / 更新（推荐）
 
+保持 Raycast 处于运行状态，执行：
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/TsichiChang/agent-chat/main/install.sh | bash
 ```
 
-1. 脚本默认将扩展拉取并构建到 `~/.local/share/raycast-agent-chat`（可通过环境变量 `AGENT_CHAT_DIR` 自定义目录）。
-2. **首次安装**：打开 Raycast，搜索并运行 **Import Extension**，在文件选择框按 `⌘⇧G` 粘贴上述目录路径导入即可。
-3. **日常使用**：导入并构建后**不需要常驻终端**；后续升级只需重新执行同一条命令即可自动拉取并重新构建。
+1. 脚本默认将扩展拉取到 `~/.local/share/raycast-agent-chat`（可通过环境变量 `AGENT_CHAT_DIR` 自定义目录），自动完成构建并注册到 Raycast，无需手动执行 **Import Extension**。
+2. 如果安装时 Raycast 未启动，打开 Raycast 后重新执行同一条命令即可自动注册。
+3. **日常使用**：安装完成后**不需要常驻终端**；后续升级只需重新执行同一条命令即可自动拉取并重新构建。
 
 ### 方式二：手动克隆构建
 
 ```bash
 git clone https://github.com/TsichiChang/agent-chat.git
 cd agent-chat
-npm ci && npm run build
+npm ci && npm run dev
 ```
 
-在 Raycast 中搜索并运行 **Import Extension**，选中 `agent-chat` 目录即可。后续更新只需执行：
+等待终端输出 `built extension successfully` 后按 `Ctrl+C` 即可（`npm run dev` 会自动把扩展注册到 Raycast 并生成可执行文件，退出后仍可正常使用）。如果改用 Raycast 的 **Import Extension** 手动导入目录，请在导入**之后**再执行一次 `npm run build`，否则 Raycast 可能提示 `Missing executable`。
+
+后续更新只需执行：
 
 ```bash
 git pull && npm ci && npm run build
