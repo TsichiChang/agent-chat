@@ -1,17 +1,42 @@
 # Agent Chat for Raycast
 
-一个面向 Raycast 2.x 的原生 AI 聊天及文本处理扩展。基于 OpenAI Chat Completions API，支持 DeepSeek、OpenAI、Ollama 和其他兼容服务。无需 Raycast AI 订阅，模型服务的计费由各自提供商负责。
+一个面向 Raycast 2.x 的原生 AI 聊天及文本处理扩展。基于 OpenAI Chat Completions API，支持 DeepSeek、OpenAI、Ollama 和其他兼容服务。纯内存不落盘，支持选区改写/预览对比/安全写回，无需 Raycast AI 订阅，模型服务的计费由各自提供商负责。
 
-## 本地安装
+![Agent Chat in Raycast](metadata/agent-chat-1.png)
 
-需要 macOS、Raycast 2.x、Node.js 22.22.2 或更新版本。
+## 安装与更新
+
+需要 macOS、Raycast 2.x、Node.js 22+。
+
+### 方式一：一键安装 / 更新（推荐）
 
 ```bash
-npm ci
-npm run dev
+curl -fsSL https://raw.githubusercontent.com/TsichiChang/agent-chat/main/install.sh | bash
 ```
 
-Raycast 会加载扩展，并在代码修改时自动重新编译。在 **Raycast Settings → Extensions → Agent Chat** 选择 Provider 并填写所需的 API Key。已有多个模型配置时，在 **Manage AI Settings → Default Provider** 选择常用的那一个。
+1. 脚本默认将扩展拉取并构建到 `~/.local/share/raycast-agent-chat`（可通过环境变量 `AGENT_CHAT_DIR` 自定义目录）。
+2. **首次安装**：打开 Raycast，搜索并运行 **Import Extension**，在文件选择框按 `⌘⇧G` 粘贴上述目录路径导入即可。
+3. **日常使用**：导入并构建后**不需要常驻终端**；后续升级只需重新执行同一条命令即可自动拉取并重新构建。
+
+### 方式二：手动克隆构建
+
+```bash
+git clone https://github.com/TsichiChang/agent-chat.git
+cd agent-chat
+npm ci && npm run build
+```
+
+在 Raycast 中搜索并运行 **Import Extension**，选中 `agent-chat` 目录即可。后续更新只需执行：
+
+```bash
+git pull && npm ci && npm run build
+```
+
+### 首次配置
+
+在 **Raycast Settings → Extensions → Agent Chat** 选择 Provider 并填写所需的 API Key（本地 Ollama 可留空）。已有多个模型配置时，在 **Manage AI Settings → Default Provider** 选择常用的那一个。
+
+开发调试如需热重载，可在仓库目录运行 `npm run dev`。
 
 从旧版 DeepSeek Chat 升级时，扩展 ID 已改为 `agent-chat`。Raycast 会将其视为新的扩展；请重新配置模型和快捷键。旧版的配置不会被自动删除。
 
