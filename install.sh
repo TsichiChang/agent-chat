@@ -52,8 +52,7 @@ else
     IS_UPDATE=1
     echo "Updating Agent Chat in: $TARGET_DIR"
     git -C "$TARGET_DIR" fetch --depth 1 origin "$BRANCH"
-    git -C "$TARGET_DIR" checkout "$BRANCH"
-    git -C "$TARGET_DIR" pull --ff-only origin "$BRANCH"
+    git -C "$TARGET_DIR" checkout -f -B "$BRANCH" FETCH_HEAD
   elif [[ -e "$TARGET_DIR" ]]; then
     echo "Error: '$TARGET_DIR' exists and is not a git repository. Set AGENT_CHAT_DIR to another path." >&2
     exit 1
